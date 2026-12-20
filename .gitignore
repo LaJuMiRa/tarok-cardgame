@@ -1,5 +1,30 @@
+# Abhängigkeiten
 node_modules/
+.pnpm-store/
+
+# Build-Ausgaben
 dist/
-*.log
-.DS_Store
+build/
+*.tsbuildinfo
+.vite/
+
+# Tests
 coverage/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Umgebungsvariablen und Geheimnisse
+.env
+.env.*
+!.env.example
+
+# Editoren und Betriebssystem
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+Thumbs.db
