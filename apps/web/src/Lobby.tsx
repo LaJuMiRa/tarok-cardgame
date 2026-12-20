@@ -54,10 +54,11 @@ export function Lobby({ table, error }: { table: TableView; error: string | null
                 </div>
               </div>
               {isHost && s.kind !== 'mensch' && (
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {(['leicht', 'mittel'] as BotLevel[]).map((l) => (
-                    <button key={l} className="pick" aria-pressed={s.kind === 'bot' && s.level === l} onClick={() => setBot(seat, s.kind === 'bot' && s.level === l ? null : l)}>
-                      {l === 'leicht' ? 'Bot leicht' : 'Bot mittel'}
+                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }} role="group" aria-label="Bot-Stärke">
+                  <span className="ca mu" style={{ marginRight: 2 }}>Bot</span>
+                  {(['leicht', 'mittel', 'stark'] as BotLevel[]).map((l) => (
+                    <button key={l} className="pick sm" aria-pressed={s.kind === 'bot' && s.level === l} onClick={() => setBot(seat, s.kind === 'bot' && s.level === l ? null : l)}>
+                      {l[0]!.toUpperCase() + l.slice(1)}
                     </button>
                   ))}
                 </div>

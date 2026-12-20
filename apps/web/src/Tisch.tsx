@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Action, cardName, PlayedCard, PlayerView, Seat } from '@tarok/engine';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Action, cardName, CardId, PlayedCard, PlayerView, Seat } from '@tarok/engine';
 import { EMOTES, TableView } from '../../server/src/protocol';
-import { actionHint, actionLabel, contractName, KONTRA_NAMES, premiumName } from './labels';
+import { actionHint, actionLabel, calledName, contractName, KONTRA_NAMES, premiumName, sayText } from './labels';
 import { Emote, send } from './net';
 import { Avatar, CardImg, seatName } from './ui';
 
@@ -16,7 +16,9 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
   const me = table.mySeat;
   const [menu, setMenu] = useState<null | 'main' | 'emote'>(null);
   const [sheet, setSheet] = useState<null | 'punkte'>(null);
-  const lastTrick = useLastTrick(g);
+  const trickView = useTrickDisplay(g);
+  const banner = useCallBanner(g, table);
+  const handRef = useFlip(g?.hand ?? []);
   // Sprechblasen nach 4 Sekunden ausblenden
   const [, tick] = useState(0);
   useEffect(() => {
@@ -36,7 +38,7 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
 
   const myTurn = g.turn === me && g.legal.length > 0;
   const playable = new Set(g.legal.flatMap((a) => (a.type === 'karte' ? [a.karte] : [])));
-  const trickCards: PlayedCard[] = g.currentTrick.length ? g.currentTrick : lastTrick ?? [];
+  const trickCards: PlayedCard[] = trickView.cards;
   const trickNo = Math.min(g.tricks.length + (g.currentTrick.length ? 1 : 0), 10) || 1;
   const tricksBy = (s: Seat) => g.tricks.filter((t) => t.winner === s).length;
 
@@ -52,7 +54,7 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
           {g.phase === 'spiel' || g.phase === 'ende' ? `Stich ${trickNo} von 10` : g.phase === 'rufen' ? 'Rufen' : 'Ansagen'}
         </div>
         <div className="ca mu">
-          {g.phase === 'rufen' ? `${seatName(table.seats[g.vorhand])} ist Vorhand` : contractLine(g)}
+          {g.phase === 'rufen' ? `${seatName(table.seats[g.vorhand])} ist Vorhand` : contractLine(g, table)}
           {g.multiplier > 1 && ', Doppelrunde'}
         </div>
       </div>
@@ -85,9 +87,11 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
         const seat = ((me + r) % 4) as Seat;
         const info = table.seats[seat];
         const emote = emotes.filter((e) => e.seat === seat && Date.now() - e.at < 4000).pop();
+        const say = emote ? null : saying(g, seat);
         return (
           <div key={seat} className={`opp ${POS[r]}`}>
-            {emote && <span className="bubble pop">{emote.text}</span>}
+            {emote && <span className={`bubble pop b${r}`}>{emote.text}</span>}
+            {say && <span key={say.key} className={`bubble pop b${r}${say.strong ? ' strong' : ''}`}>{say.text}</span>}
             <Avatar info={info} seat={seat} me={seat === me} turn={g.turn === seat && g.phase !== 'ende'} />
             <div>
               <div className="hd" style={{ lineHeight: '20px' }}>
@@ -109,11 +113,26 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
         );
       })}
 
-      <div className="trick" aria-label="Stich">
+      <div
+        className={`trick${trickView.collecting ? ' collect' : ''} to${trickView.winner === null ? '' : rel(trickView.winner, me)}`}
+        aria-label="Stich"
+      >
         {trickCards.map((p) => (
-          <CardImg key={p.card} id={p.card} className={`pos${rel(p.seat, me)}`} />
+          <div key={p.card} className={`tc pos${rel(p.seat, me)} from${rel(p.seat, me)}`} style={{ ['--rot' as string]: `${tilt(p.card)}deg` }}>
+            <CardImg id={p.card} className={`fly${trickView.winner === p.seat && !trickView.collecting ? ' win' : ''}`} />
+          </div>
         ))}
       </div>
+
+      {banner && !((g.phase === 'rufen' || g.phase === 'ansage') && myTurn) && (
+        <div className="banner gl pop" role="status">
+          {banner.card && <CardImg id={banner.card} className="mini" />}
+          <div>
+            <p className="t2">{banner.title}</p>
+            <p className="mu">{banner.sub}</p>
+          </div>
+        </div>
+      )}
 
       {(g.phase === 'rufen' || g.phase === 'ansage') && myTurn && <AnnouncePanel g={g} table={table} />}
       {(g.phase === 'rufen' || g.phase === 'ansage') && !myTurn && (
@@ -123,14 +142,16 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
         </div>
       )}
 
-      <div className="hand" role="group" aria-label="Deine Karten">
-        {g.hand.map((c) => {
+      <div className="hand" role="group" aria-label="Deine Karten" key={`deal-${table.gameNumber}`} ref={handRef}>
+        {g.hand.map((c, i) => {
           const ok = myTurn && playable.has(c);
           const dim = myTurn && g.phase === 'spiel' && !ok;
           return (
             <button
               key={c}
-              className={`hc${ok ? ' ok' : ''}${dim ? ' no' : ''}`}
+              data-card={c}
+              style={{ ['--i' as string]: i }}
+              className={`hc deal${ok ? ' ok' : ''}${dim ? ' no' : ''}`}
               disabled={!ok}
               aria-label={cardName(c)}
               onClick={() => send({ t: 'action', action: { type: 'karte', karte: c } })}
@@ -158,29 +179,11 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
   );
 }
 
-/** Hält den zuletzt vollständigen Stich kurz sichtbar, bevor er abgeräumt wird. */
-function useLastTrick(g: PlayerView | null): PlayedCard[] | null {
-  const [shown, setShown] = useState<PlayedCard[] | null>(null);
-  const count = useRef(0);
-  useEffect(() => {
-    if (!g) return;
-    if (g.tricks.length > count.current) {
-      count.current = g.tricks.length;
-      setShown(g.tricks[g.tricks.length - 1]!.cards);
-      const t = setTimeout(() => setShown(null), 1400);
-      return () => clearTimeout(t);
-    }
-    // Neues Spiel: alten Stich nicht mehr zeigen
-    count.current = g.tricks.length;
-    setShown(null);
-  }, [g?.tricks.length]);
-  if (g && g.currentTrick.length > 0) return null;
-  return shown;
-}
-
-function contractLine(g: PlayerView): string {
-  const parts = [contractName(g.contract)];
-  if (g.contract === 'normal' && g.called) parts.push(`${cardName(g.called)} gerufen`);
+function contractLine(g: PlayerView, table: TableView): string {
+  const who = g.declarer === g.seat ? 'Du' : seatName(table.seats[g.declarer]);
+  const parts: string[] = [];
+  if (g.contract === 'normal' && g.called) parts.push(`${who} ${g.declarer === g.seat ? 'rufst' : 'ruft'} den ${cardName(g.called)}`);
+  else parts.push(`${contractName(g.contract)} von ${who}`);
   const k = g.kontra['spiel'] ?? 0;
   if (k) parts.push(KONTRA_NAMES[k]!);
   return parts.join(', ');
@@ -189,9 +192,9 @@ function contractLine(g: PlayerView): string {
 function seatTags(g: PlayerView, seat: Seat): { text: string; cls: string }[] {
   const tags: { text: string; cls: string }[] = [];
   if (g.phase !== 'rufen') {
-    if (seat === g.declarer) tags.push({ text: g.contract === 'normal' ? 'Rufer' : 'Solist', cls: 'info' });
-    if (g.partner === seat && seat !== g.seat) tags.push({ text: 'Partner', cls: 'info' });
-    if (g.partner === seat && seat === g.seat) tags.push({ text: 'gerufen', cls: 'info' });
+    const c = g.called ? cardName(g.called) : '';
+    if (seat === g.declarer) tags.push({ text: g.contract === 'normal' ? `ruft ${c}` : contractName(g.contract), cls: 'info' });
+    if (g.partner === seat) tags.push({ text: `hat den ${c}`, cls: 'info' });
   }
   for (const a of g.announcements) if (a.by === seat) tags.push({ text: premiumName(a.id), cls: 'res' });
   for (const l of g.log) {
@@ -207,6 +210,7 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
         ? 'Du bist Vorhand. Was spielst du?'
         : 'Du hast XX bis XVI und musst allein spielen.'
       : 'Deine Ansage';
+  const call = g.log.find((l) => l.action.type === 'rufen' || l.action.type === 'solo');
   const sorted = useMemo(() => {
     const order = { weiter: 0, rufen: 0, solo: 1, praemie: 2, kontra: 3, karte: 4 } as const;
     return [...g.legal].sort((a, b) => order[a.type] - order[b.type]);
@@ -215,13 +219,25 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
     <>
       <div className="question">
         <p className="t2">{question}</p>
-        <LastAnnouncements g={g} table={table} />
+        {call && g.phase === 'ansage' && (
+          <p className="hd" style={{ marginTop: 6 }}>
+            {call.seat === g.seat ? 'Du' : seatName(table.seats[call.seat])}
+            {call.action.type === 'rufen' && call.called
+              ? ` ${call.seat === g.seat ? 'rufst' : 'ruft'} den ${calledName(call.called)}${g.hand.includes(call.called) ? ', und du hast ihn' : ''}`
+              : ` ${call.seat === g.seat ? 'spielst' : 'spielt'} ${call.action.type === 'solo' && call.action.spiel === 'farbler' ? 'einen Farbler' : 'einen Schwarzen'}`}
+          </p>
+        )}
+        <LastAnnouncements g={g} table={table} skipCall />
       </div>
       <div className="panel gl pop" role="group" aria-label="Ansage">
         {sorted.map((a: Action, i) => (
-          <button key={i} className="opt" onClick={() => send({ t: 'action', action: a })}>
+          <button
+            key={i}
+            className={`opt${a.type === 'weiter' || a.type === 'rufen' ? ' main' : ''}`}
+            title={actionHint(a) ?? undefined}
+            onClick={() => send({ t: 'action', action: a })}
+          >
             <span className="hd">{actionLabel(a, g)}</span>
-            {actionHint(a) && <small>{actionHint(a)}</small>}
           </button>
         ))}
       </div>
@@ -229,23 +245,26 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
   );
 }
 
-function LastAnnouncements({ g, table }: { g: PlayerView; table: TableView }) {
-  const recent = g.log.filter((l) => l.action.type !== 'karte').slice(-3);
+function LastAnnouncements({ g, table, skipCall }: { g: PlayerView; table: TableView; skipCall?: boolean }) {
+  const recent = g.log
+    .filter((l) => l.action.type !== 'karte' && l.action.type !== 'weiter')
+    .filter((l) => !skipCall || (l.action.type !== 'rufen' && l.action.type !== 'solo'))
+    .slice(-4);
   if (!recent.length) return null;
   return (
     <div className="ca mu" style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
       {recent.map((l, i) => (
         <span key={i}>
-          {l.seat === g.seat ? 'Du' : seatName(table.seats[l.seat])}: {logText(l.action, l.level)}
+          {l.seat === g.seat ? 'Du' : seatName(table.seats[l.seat])}: {logText(l.action, l.level, l.called)}
         </span>
       ))}
     </div>
   );
 }
 
-function logText(a: Action, level?: number): string {
+function logText(a: Action, level?: number, called?: CardId): string {
   switch (a.type) {
-    case 'rufen': return 'ruft';
+    case 'rufen': return called ? `ruft den ${calledName(called)}` : 'ruft';
     case 'solo': return a.spiel === 'farbler' ? 'Farbler' : 'Schwarzer';
     case 'praemie': return a.praemie === 'absolut' ? 'Absolut' : a.praemie === 'pagat' ? 'Pagat ultimo' : 'Valat';
     case 'kontra': return `${KONTRA_NAMES[level ?? 1]} ${a.ziel === 'spiel' ? 'aufs Spiel' : 'auf ' + premiumName(a.ziel)}`;
@@ -360,3 +379,116 @@ function Punkteblock({ table, onClose }: { table: TableView; onClose: () => void
   );
 }
 
+
+/** Leichte, gleichbleibende Schräglage pro Karte, damit der Stich natürlich aussieht. */
+function tilt(id: CardId): number {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return ((Math.abs(h) % 9) - 4) * 1.2;
+}
+
+const TRICK_SHOW_MS = 1100;
+const TRICK_COLLECT_MS = 450;
+
+/**
+ * Was in der Tischmitte liegt: der laufende Stich, oder der eben fertige Stich,
+ * der kurz liegen bleibt und dann zum Gewinner wandert.
+ */
+function useTrickDisplay(g: PlayerView | null): { cards: PlayedCard[]; winner: Seat | null; collecting: boolean } {
+  const [done, setDone] = useState<{ cards: PlayedCard[]; winner: Seat; collecting: boolean } | null>(null);
+  const count = useRef<number | null>(null);
+  const n = g?.tricks.length ?? 0;
+  useEffect(() => {
+    if (!g) return;
+    const prev = count.current;
+    count.current = n;
+    if (prev !== null && n === prev + 1) {
+      const t = g.tricks[n - 1]!;
+      setDone({ cards: t.cards, winner: t.winner, collecting: false });
+      const a = setTimeout(() => setDone((d) => (d ? { ...d, collecting: true } : d)), TRICK_SHOW_MS);
+      const b = setTimeout(() => setDone(null), TRICK_SHOW_MS + TRICK_COLLECT_MS);
+      return () => {
+        clearTimeout(a);
+        clearTimeout(b);
+      };
+    }
+    if (n < (prev ?? 0) || n === 0) setDone(null);
+  }, [n]);
+  if (!g) return { cards: [], winner: null, collecting: false };
+  if (g.currentTrick.length > 0) return { cards: g.currentTrick, winner: null, collecting: false };
+  return done ?? { cards: [], winner: null, collecting: false };
+}
+
+/** Großer Hinweis in der Mitte, sobald gerufen oder ein Solo angesagt wird. */
+function useCallBanner(g: PlayerView | null, table: TableView): { title: string; sub: string; card: CardId | null } | null {
+  const [banner, setBanner] = useState<{ title: string; sub: string; card: CardId | null } | null>(null);
+  const seen = useRef<string | null>(null);
+  const entry = g ? [...g.log].reverse().find((l) => l.action.type === 'rufen' || l.action.type === 'solo') : undefined;
+  const key = entry && g ? `${table.gameNumber}-${g.log.indexOf(entry)}` : null;
+  useEffect(() => {
+    if (!g || !entry || !key || key === seen.current) return;
+    const first = seen.current === null && g.phase === 'spiel';
+    seen.current = key;
+    if (first) return; // beim Neuladen mitten im Spiel nicht wiederholen
+    const me = entry.seat === g.seat;
+    if (me) return; // die eigene Ansage muss man nicht erklärt bekommen
+    const who = me ? 'Du' : seatName(table.seats[entry.seat]);
+    let next: { title: string; sub: string; card: CardId | null };
+    if (entry.action.type === 'rufen' && entry.called) {
+      const c = cardName(entry.called);
+      next = {
+        title: `${who} ${me ? 'rufst' : 'ruft'} den ${calledName(entry.called)}`,
+        sub: me
+          ? `Wer den ${c} hat, spielt geheim mit dir.`
+          : g.hand.includes(entry.called)
+            ? `Du hast den ${c}: du spielst mit ${who}. Verrat es nicht!`
+            : `Wer den ${c} hat, spielt geheim mit ${who}.`,
+        card: entry.called,
+      };
+    } else if (entry.action.type === 'solo') {
+      const spiel = entry.action.spiel === 'farbler' ? 'einen Farbler' : 'einen Schwarzen';
+      next = { title: `${who} ${me ? 'spielst' : 'spielt'} ${spiel}`, sub: me ? 'Allein gegen die drei anderen.' : `${who} spielt allein gegen alle.`, card: null };
+    } else return;
+    setBanner(next);
+    const t = setTimeout(() => setBanner(null), 3200);
+    return () => clearTimeout(t);
+  }, [key]);
+  return banner;
+}
+
+/** Letzte Ansage eines Spielers als Sprechblase, solange die Ansagen laufen und kurz danach. */
+function saying(g: PlayerView, seat: Seat): { text: string; key: string; strong: boolean } | null {
+  const announcing = g.phase === 'rufen' || g.phase === 'ansage';
+  const justStarted = g.phase === 'spiel' && g.tricks.length === 0 && g.currentTrick.length === 0;
+  if (!announcing && !justStarted) return null;
+  for (let i = g.log.length - 1; i >= 0; i--) {
+    const l = g.log[i]!;
+    if (l.seat !== seat || l.action.type === 'karte') continue;
+    if (justStarted && l.action.type === 'weiter') return null;
+    const dagegen = l.action.type === 'praemie' && g.announcements.some((a) => a.by === seat && a.party === 'gegner' && a.kind === (l.action as { praemie: string }).praemie);
+    return { text: sayText(l.action, l.level, l.called, dagegen), key: `${i}`, strong: l.action.type !== 'weiter' };
+  }
+  return null;
+}
+
+/** Karten rücken sanft zusammen, wenn eine Karte aus der Hand gespielt wird (FLIP). */
+function useFlip(hand: CardId[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const prev = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const next = new Map<string, number>();
+    el.querySelectorAll<HTMLElement>('[data-card]').forEach((b) => {
+      const id = b.dataset.card!;
+      const x = b.getBoundingClientRect().left;
+      next.set(id, x);
+      const old = prev.current.get(id);
+      if (old !== undefined && Math.abs(old - x) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        b.animate([{ translate: `${old - x}px 0` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
+      }
+    });
+    prev.current = next;
+  }, [hand.join(',')]);
+  return ref;
+}

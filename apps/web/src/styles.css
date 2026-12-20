@@ -45,6 +45,7 @@ h1, h2, h3, p { margin: 0; }
   border: 1px solid var(--hls); border-radius: 999px; background: var(--surface); font: 600 15px inherit; font-family: inherit;
   color: var(--ink); cursor: pointer;
 }
+.pick.sm { min-height: 32px; padding: 0 10px; font-size: 14px; }
 .pick[aria-pressed=true] { background: var(--ink); color: var(--on); border-color: var(--ink); }
 .av {
   width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -85,18 +86,40 @@ h1, h2, h3, p { margin: 0; }
 .menu { position: absolute; right: 0; top: 52px; width: 240px; border-radius: 16px; padding: 6px; display: flex; flex-direction: column; }
 .opp { position: absolute; display: flex; align-items: center; gap: 8px; z-index: 2; }
 .opp .tags { display: flex; gap: 4px; flex-wrap: wrap; }
-.opp.top { left: 50%; top: 14px; transform: translateX(-50%); }
+.opp.top { left: 50%; top: 14px; translate: -50% 0; }
 .opp.left { left: max(20px, env(safe-area-inset-left)); top: 34%; }
 .opp.right { right: max(20px, env(safe-area-inset-right)); top: 34%; flex-direction: row-reverse; text-align: right; }
 .opp.me { right: max(20px, env(safe-area-inset-right)); bottom: calc(var(--card-w) * 1.786 * .58 + 20px); flex-direction: row-reverse; text-align: right; }
-.bubble { position: absolute; background: var(--surface); border: 1px solid var(--hl); border-radius: 14px; padding: 4px 12px; font-size: 15px; white-space: nowrap; z-index: 7; top: -34px; }
+.bubble { position: absolute; background: var(--surface); border: 1px solid var(--hl); border-radius: 14px; padding: 4px 12px; font-size: 15px; white-space: nowrap; z-index: 7; top: -36px; left: 0; box-shadow: 0 4px 12px rgba(17, 17, 17, .08); }
+.bubble.strong { background: var(--ink); color: var(--on); border-color: var(--ink); font-weight: 600; }
+.bubble.b2 { top: auto; bottom: -38px; left: 50%; translate: -50% 0; }
+.bubble.b1, .bubble.b0 { left: auto; right: 0; }
 
 .trick { position: absolute; left: 50%; top: 42%; width: 0; height: 0; z-index: 1; }
-.trick .pc { position: absolute; height: var(--trick-h); }
-.trick .pos0 { transform: translate(-50%, -8%); }
-.trick .pos1 { transform: translate(58%, -50%); }
-.trick .pos2 { transform: translate(-50%, -92%); }
-.trick .pos3 { transform: translate(-158%, -50%); }
+.tc { position: absolute; left: 0; top: 0; }
+.tc .pc { height: var(--trick-h); }
+.tc.pos0 { transform: translate(-50%, -8%) rotate(var(--rot)); }
+.tc.pos1 { transform: translate(58%, -50%) rotate(var(--rot)); }
+.tc.pos2 { transform: translate(-50%, -92%) rotate(var(--rot)); }
+.tc.pos3 { transform: translate(-158%, -50%) rotate(var(--rot)); }
+/* Karte fliegt von der Seite des Spielers in die Mitte */
+.tc.from0 { --fx: 0px; --fy: 45vh; }
+.tc.from1 { --fx: 42vw; --fy: 0px; }
+.tc.from2 { --fx: 0px; --fy: -38vh; }
+.tc.from3 { --fx: -42vw; --fy: 0px; }
+.fly { animation: fly 380ms cubic-bezier(.2, .8, .25, 1) backwards; transition: transform 450ms cubic-bezier(.55, 0, .7, .3), opacity 450ms ease-in, box-shadow 200ms ease; }
+@keyframes fly { from { transform: translate(var(--fx), var(--fy)) rotate(-10deg) scale(.92); } }
+.fly.win { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink), 0 6px 16px rgba(17, 17, 17, .18); }
+/* Stich wandert zum Gewinner */
+.trick.to0 { --wx: 0px; --wy: 50vh; }
+.trick.to1 { --wx: 45vw; --wy: -6vh; }
+.trick.to2 { --wx: 0px; --wy: -45vh; }
+.trick.to3 { --wx: -45vw; --wy: -6vh; }
+.trick.collect .fly { transform: translate(var(--wx), var(--wy)) scale(.55); opacity: 0; }
+
+.banner { pointer-events: none; position: absolute; left: 50%; top: 40%; translate: -50% -50%; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 18px; max-width: min(520px, 70vw); }
+.banner .t2 { font-size: 20px; line-height: 26px; }
+.pc.mini { height: 72px; flex: none; }
 
 .pc { display: block; aspect-ratio: 360 / 643; border-radius: 6px; background: var(--surface); box-shadow: 0 1px 2px rgba(17, 17, 17, .18); }
 .hand {
@@ -107,15 +130,20 @@ h1, h2, h3, p { margin: 0; }
 /* Ganze Breite, kaum Überlappung: Zahlen und Bilder bleiben lesbar */
 .hc { appearance: none; border: 0; padding: 0; background: none; width: var(--card-w); flex: none; cursor: default; transition: transform 140ms var(--ease); }
 .hc .pc { width: 100%; }
-.hc.ok { cursor: pointer; }
-.hc.ok:hover, .hc.ok:focus-visible { transform: translateY(-14px); }
+.hc.ok { cursor: pointer; transform: translateY(-8px); }
+.hc.ok:hover, .hc.ok:focus-visible { transform: translateY(-18px); }
+.hc:active.ok { transform: translateY(-12px) scale(.98); }
+/* Austeilen: Karten kommen nacheinander von oben */
+.hc.deal { animation: deal 420ms cubic-bezier(.2, .8, .25, 1) backwards; animation-delay: calc(var(--i) * 55ms); }
+@keyframes deal { from { transform: translateY(-55vh) rotate(-6deg) scale(.7); opacity: 0; } 40% { opacity: 1; } }
 .hc.no .pc { filter: brightness(.82) saturate(.6); }
 
-.panel { position: absolute; right: max(20px, env(safe-area-inset-right)); top: 64px; width: min(280px, 38vw); border-radius: 18px; padding: 8px; z-index: 5; display: flex; flex-direction: column; gap: 4px; max-height: calc(100% - var(--card-w) * 1.786 * .58 - 76px); overflow: auto; }
-.question { position: absolute; left: 36%; top: 26%; transform: translateX(-50%); width: 34vw; text-align: center; }
-.opt { appearance: none; text-align: left; font: inherit; font-size: 15px; line-height: 20px; color: var(--ink); background: var(--surface); border: 1px solid var(--hl); border-radius: 12px; padding: 6px 12px; cursor: pointer; }
-.opt .hd { font-size: 15px; }
+.panel { position: absolute; right: max(20px, env(safe-area-inset-right)); top: 64px; width: min(360px, 44vw); border-radius: 18px; padding: 8px; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: calc(100% - var(--card-w) * 1.786 * .58 - 150px); overflow: auto; }
+.question { position: absolute; left: 34%; top: 26%; translate: -50% 0; width: 34vw; text-align: center; }
+.opt { appearance: none; text-align: left; font: inherit; font-size: 15px; line-height: 20px; color: var(--ink); background: var(--surface); border: 1px solid var(--hl); border-radius: 12px; padding: 8px 12px; cursor: pointer; min-height: 40px; }
+.opt.main { grid-column: 1 / -1; background: var(--ink); color: var(--on); border-color: var(--ink); text-align: center; }
 .opt:hover { border-color: var(--ink); }
+.opt .hd { font-size: 15px; }
 .opt small { display: block; color: var(--mut); font-size: 13px; line-height: 18px; }
 
 .overlay { position: absolute; inset: 0; background: rgba(250, 250, 247, .86); display: flex; align-items: center; justify-content: center; z-index: 8; padding: 16px; }
@@ -129,10 +157,13 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 @media (orientation: portrait) and (max-width: 700px) {
   .rotate { display: flex; position: absolute; inset: 0; z-index: 20; background: var(--paper); align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 32px; }
 }
-@media (prefers-reduced-motion: reduce) { .b:active, .hc.ok:hover { transform: none; } .pop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .b:active, .hc.ok:hover { transform: none; } .pop, .fly, .hc.deal { animation: none; } .fly { transition: opacity 200ms ease; } .trick.collect .fly { transform: none; } }
 .tg { appearance: none; flex: none; position: relative; width: 51px; height: 31px; border-radius: 999px; border: 0; background: var(--hls); cursor: pointer; transition: background-color 200ms var(--ease); }
 .tg i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(17, 17, 17, .25); transition: transform 220ms var(--ease); }
 .tg[aria-checked=true] { background: var(--free); }
 .tg[aria-checked=true] i { transform: translateX(20px); }
 .tg:disabled { opacity: .6; cursor: default; }
 .tg:focus-visible { outline: 2px solid var(--c3); outline-offset: 2px; }
+.av.turn { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 2px var(--surface), 0 0 0 6px rgba(17, 17, 17, .55); } }
+@media (prefers-reduced-motion: reduce) { .av.turn { animation: none; } }

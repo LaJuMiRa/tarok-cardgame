@@ -1,6 +1,39 @@
-import { Action, cardName, Contract, PlayerView } from '@tarok/engine';
+import { Action, CardId, cardName, Contract, PlayerView } from '@tarok/engine';
 
 export const KONTRA_NAMES = ['', 'Fleck', 'Retour', 'Supre', 'Resupre'];
+
+const CALL_NAMES: Record<string, string> = {
+  t20: 'Zwanziger',
+  t19: 'Neunzehner',
+  t18: 'Achtzehner',
+  t17: 'Siebzehner',
+  t16: 'Sechzehner',
+};
+
+/** z. B. "XIX (Neunzehner)" */
+export function calledName(id: CardId): string {
+  return CALL_NAMES[id] ? `${cardName(id)} (${CALL_NAMES[id]})` : cardName(id);
+}
+
+/** Was ein Spieler bei einer Ansage sagt, für die Sprechblase. */
+export function sayText(a: Action, level?: number, called?: CardId, dagegen?: boolean): string {
+  switch (a.type) {
+    case 'rufen':
+      return called ? `Ich rufe den ${cardName(called)}` : 'Ich rufe';
+    case 'solo':
+      return a.spiel === 'farbler' ? 'Farbler!' : 'Schwarzer!';
+    case 'praemie': {
+      const base = a.praemie === 'absolut' ? 'Absolut' : a.praemie === 'pagat' ? 'Pagat ultimo' : 'Valat';
+      return dagegen ? `${base} dagegen!` : `${base}!`;
+    }
+    case 'kontra':
+      return `${KONTRA_NAMES[level ?? 1]}!`;
+    case 'weiter':
+      return 'Weiter';
+    case 'karte':
+      return '';
+  }
+}
 
 export function contractName(c: Contract): string {
   return c === 'normal' ? 'Normalspiel' : c === 'farbler' ? 'Farbler' : 'Schwarzer';
@@ -16,7 +49,7 @@ export function premiumName(id: string): string {
 export function actionLabel(a: Action, v: PlayerView): string {
   switch (a.type) {
     case 'rufen':
-      return v.called ? `${cardName(v.called)} rufen` : 'Rufen';
+      return v.called ? `Den ${calledName(v.called)} rufen` : 'Rufen';
     case 'solo':
       return a.spiel === 'farbler' ? 'Farbler (Solo)' : 'Schwarzer (Solo)';
     case 'praemie': {
@@ -38,7 +71,7 @@ export function actionLabel(a: Action, v: PlayerView): string {
 export function actionHint(a: Action): string | null {
   switch (a.type) {
     case 'rufen':
-      return 'Wer den Tarock hat, spielt mit dir';
+      return 'Wer ihn hat, spielt geheim mit dir';
     case 'solo':
       return a.spiel === 'farbler' ? 'Allein gegen drei, Tarock ist kein Trumpf' : 'Allein gegen drei, Tarock ist Trumpf';
     case 'praemie':
