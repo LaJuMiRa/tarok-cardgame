@@ -4,7 +4,7 @@ import {
   pointsOf, scoreGame, Seat, viewFor,
 } from '../src/index.js';
 
-function playOut(g: GameState, level: 'leicht' | 'mittel', seed: number): GameState {
+function playOut(g: GameState, level: 'leicht' | 'mittel' | 'stark', seed: number): GameState {
   let guard = 0;
   while (g.phase !== 'ende' && g.phase !== 'neugeben') {
     const seat = g.turn;
@@ -112,7 +112,7 @@ describe('Abrechnung', () => {
 });
 
 describe('Simulation', () => {
-  it.each(['leicht', 'mittel'] as const)('300 Spiele mit Bots (%s) laufen regelkonform durch', (level) => {
+  it.each(['leicht', 'mittel', 'stark'] as const)('300 Spiele mit Bots (%s) laufen regelkonform durch', (level) => {
     let played = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const g = playOut(newGame({ dealer: (seed % 4) as Seat, seed }), level, seed);
@@ -125,6 +125,23 @@ describe('Simulation', () => {
       expect(r.deltas.reduce((a, b) => a + b, 0)).toBe(0);
     }
     expect(played).toBeGreaterThan(250);
+  });
+
+  it.each(['mittel', 'stark'] as const)('%s schlägt leicht über 400 Spiele deutlich', (level) => {
+    let strong = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      let g = newGame({ dealer: (seed % 4) as Seat, seed });
+      let guard = 0;
+      while (g.phase !== 'ende' && g.phase !== 'neugeben') {
+        const seat = g.turn;
+        const lvl = seat % 2 === 0 ? level : 'leicht';
+        g = applyAction(g, seat, chooseBotAction(viewFor(g, seat), lvl, seed + guard++));
+      }
+      if (g.phase !== 'ende') continue;
+      const d = scoreGame(g).deltas;
+      strong += d[0]! + d[2]!;
+    }
+    expect(strong).toBeGreaterThan(100);
   });
 
   it('Partie: Geber wandert, Punkte summieren sich zu null', () => {

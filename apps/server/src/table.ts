@@ -7,6 +7,7 @@ import { SeatInfo, TableView } from './protocol.js';
 const BOT_NAMES: Record<BotLevel, string[]> = {
   leicht: ['Franzi', 'Poldi', 'Resi', 'Hansi'],
   mittel: ['Ferdl', 'Gusti', 'Mitzi', 'Schurl'],
+  stark: ['Hofrat', 'Vroni', 'Pepi', 'Fritzi'],
 };
 
 export interface TableEvents {
@@ -199,8 +200,8 @@ export class Table {
     const seat = g.turn;
     const info = this.seats[seat]!;
     if (info.kind !== 'bot') return;
-    // Nach einem vollen Stich etwas länger warten, damit man ihn sieht
-    const delay = g.currentTrick.length === 0 && g.tricks.length > 0 ? this.botDelayMs * 1.6 : this.botDelayMs;
+    // Nach einem vollen Stich länger warten, damit man ihn sieht und er eingesammelt wird
+    const delay = g.currentTrick.length === 0 && g.tricks.length > 0 ? this.botDelayMs * 2.2 : this.botDelayMs;
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
       if (!this.match || this.match.game !== g) return this.scheduleBot();

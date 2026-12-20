@@ -35,6 +35,8 @@ export interface LogEntry {
   action: Action;
   /** Kontrastufe nach einer Kontra-Aktion */
   level?: number;
+  /** beim Rufen: welcher Tarock gerufen wurde */
+  called?: CardId;
 }
 
 export interface CompletedTrick {
@@ -254,6 +256,7 @@ export function applyAction(prev: GameState, seat: Seat, action: Action): GameSt
 
   switch (action.type) {
     case 'rufen':
+      entry.called = g.called ?? undefined;
       g.contract = 'normal';
       g.declarer = seat;
       g.phase = 'ansage';
