@@ -5,7 +5,8 @@
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "dev": "pnpm -r --parallel --filter ./apps/* dev",
+    "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
+    "start": "pnpm --filter @tarok/web build && pnpm --filter @tarok/server start",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
