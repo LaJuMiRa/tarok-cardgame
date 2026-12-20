@@ -287,56 +287,87 @@ function signed(n: number): string {
 function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
   const r = g.result!;
   const me = g.seat;
-  const myDelta = r.deltas[me]!;
   const ready = table.ready.includes(me);
-  const party = (seat: Seat) => (seat === r.declarer || seat === r.partner ? 'spieler' : 'gegner');
+  const players: Seat[] = r.partner !== null ? [r.declarer, r.partner] : [r.declarer];
+  const isPlayer = (s: Seat) => players.includes(s);
+  const winners = ([0, 1, 2, 3] as Seat[]).filter((s) => isPlayer(s) === r.gameWon);
+  const name = (s: Seat) => (s === me ? 'Du' : seatName(table.seats[s]));
+  const solo = r.contract !== 'normal';
+  const spiel = r.contract === 'farbler' ? 'den Farbler' : 'den Schwarzen';
+
+  let headline: string;
+  if (solo) {
+    const who = name(r.declarer);
+    const verb = r.declarer === me ? (r.gameWon ? 'gewinnst' : 'verlierst') : r.gameWon ? 'gewinnt' : 'verliert';
+    headline = `${who} ${verb} ${spiel}`;
+  } else {
+    const ordered = [...winners].sort((a, b) => (a === me ? -1 : b === me ? 1 : 0));
+    headline = `${ordered.map(name).join(' und ')} gewinnen`;
+  }
+  const winPts = r.gameWon ? r.points.spieler : r.points.gegner;
+  const spielerShare = Math.round((r.points.spieler / 88) * 100);
+
+  /** Wert eines Postens aus meiner Sicht */
+  const forMe = (p: (typeof r.postings)[number]) => {
+    const won = (p.winner === 'spieler') === isPlayer(me);
+    return (solo && isPlayer(me) ? 3 : 1) * p.value * (won ? 1 : -1);
+  };
+  const myDelta = r.deltas[me]!;
+
   return (
-    <div className="overlay">
-      <div className="sheet pop" role="dialog" aria-label="Abrechnung">
-        <p className="t2">{myDelta > 0 ? 'Gewonnen' : myDelta < 0 ? 'Verloren' : 'Unentschieden'} ({signed(myDelta)})</p>
-        <p className="mu" style={{ marginBottom: 12 }}>
-          {contractName(r.contract)} von {seatName(table.seats[r.declarer])}
-          {r.partner !== null && ` mit ${seatName(table.seats[r.partner])}`}: {r.points.spieler} zu {r.points.gegner} Punkte
+    <div className="endview" role="dialog" aria-label="Abrechnung">
+      <p className="t2 endround">Spiel {table.gameNumber + 1}</p>
+      <div className="endmain pop">
+        <h1 className="lt">{headline}</h1>
+        <p className="mu" style={{ marginTop: 6 }}>
+          {winPts} von 88 Punkten{!solo && r.partner !== null && (r.declarer === me ? `, du hast den ${g.called ? cardName(g.called) : ''} gerufen` : `, ${name(r.declarer)} hat den ${g.called ? cardName(g.called) : ''} gerufen`)}.
         </p>
-        <table className="pts">
-          <thead>
-            <tr>
-              <th>Posten</th>
-              <th>Wert</th>
-              {table.seats.map((s, i) => <th key={i}>{i === me ? 'Du' : seatName(s)}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {r.postings.map((p) => (
-              <tr key={p.id}>
-                <td>
+        <div className="bar" role="img" aria-label={`${r.points.spieler} zu ${r.points.gegner} Punkte`}>
+          <div className="bar-fill" style={{ width: `${spielerShare}%` }} />
+          <div className="bar-mark" />
+        </div>
+        <div className="ca mu" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
+          <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{solo ? name(r.declarer) : players.map(name).join(', ')}: {r.points.spieler}</span>
+          <span>{r.points.gegner}</span>
+        </div>
+      </div>
+      <section className="endpanel gl pop">
+        <div className="card">
+          {r.postings.map((p) => {
+            const v = forMe(p);
+            return (
+              <div className="row" key={p.id}>
+                <span style={{ flex: 1 }}>
                   {p.label}
                   {p.kontra > 0 && `, ${KONTRA_NAMES[p.kontra]}`}
                   {p.multiplier > 1 && ', doppelt'}
-                </td>
-                <td>{p.value}</td>
-                {[0, 1, 2, 3].map((s) => {
-                  const isPlayer = party(s as Seat) === 'spieler';
-                  const won = (p.winner === 'spieler') === isPlayer;
-                  const v = (r.contract !== 'normal' && isPlayer ? 3 : 1) * p.value * (won ? 1 : -1);
-                  return <td key={s} className={v > 0 ? 'pos' : 'neg'}>{signed(v)}</td>;
-                })}
-              </tr>
-            ))}
-            <tr>
-              <td className="hd">Summe</td>
-              <td />
-              {r.deltas.map((d, i) => <td key={i} className={`hd ${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}`}>{signed(d)}</td>)}
-            </tr>
-          </tbody>
-        </table>
-        <div style={{ display: 'flex', gap: 10, marginTop: 16, alignItems: 'center' }}>
-          <button className="b bp" disabled={ready} onClick={() => send({ t: 'next' })}>
-            {ready ? 'Warte auf die anderen' : 'Nächstes Spiel'}
-          </button>
-          <span className="ca mu">Stand: {signed(table.scores[me]! + myDelta)}</span>
+                </span>
+                <b>{signed(v)}</b>
+              </div>
+            );
+          })}
+          <div className="row">
+            <span className="hd" style={{ flex: 1 }}>Für dich</span>
+            <b className="t2" style={{ color: myDelta > 0 ? 'var(--free)' : myDelta < 0 ? 'var(--danger)' : 'var(--ink)' }}>{signed(myDelta)}</b>
+          </div>
         </div>
-      </div>
+        <div className="standings" aria-label="Stand">
+          {table.seats.map((s, i) => {
+            const seat = i as Seat;
+            const total = table.scores[seat]! + r.deltas[seat]!;
+            return (
+              <div key={i}>
+                <Avatar info={s} seat={seat} me={seat === me} />
+                <div className="ca" style={{ fontWeight: 600 }}>{signed(total)}</div>
+                <div className="ca mu">{table.ready.includes(seat) || s.kind === 'bot' ? 'bereit' : ' '}</div>
+              </div>
+            );
+          })}
+        </div>
+        <button className="b bp bw" disabled={ready} onClick={() => send({ t: 'next' })}>
+          {ready ? 'Warte auf die anderen' : `Bereit für Spiel ${table.gameNumber + 2}`}
+        </button>
+      </section>
     </div>
   );
 }
