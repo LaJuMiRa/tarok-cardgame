@@ -170,15 +170,24 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 
 /* Spielende (nach Carpool-Entwurf "Rundenende quer") */
 .endview { position: absolute; inset: 0; background: var(--surface); z-index: 8; }
-.endround { position: absolute; left: max(40px, 8vw); top: 24px; }
-.endmain { position: absolute; left: max(40px, 8vw); top: 50%; translate: 0 -50%; width: min(380px, 42vw); }
+.endround { position: absolute; left: max(32px, 6vw); top: 24px; }
+.endmain { position: absolute; left: max(32px, 6vw); top: 50%; translate: 0 -50%; width: min(380px, calc(100vw - min(460px, 50vw) - max(24px, 6vw) - max(32px, 6vw) - 32px)); }
+.endmain .lt { font-size: clamp(26px, 4.2vw, 34px); line-height: 1.2; }
 .bar { margin-top: 18px; height: 8px; border-radius: 999px; background: var(--hl); position: relative; overflow: hidden; }
 .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); animation: grow 700ms cubic-bezier(.23, 1, .32, 1) backwards 150ms; transform-origin: left; }
 @keyframes grow { from { transform: scaleX(0); } }
 .bar-mark { position: absolute; left: 51.1%; top: -2px; bottom: -2px; width: 2px; background: var(--paper); }
-.endpanel { position: absolute; right: max(24px, 6vw); top: 16px; bottom: 16px; width: min(340px, 44vw); border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
-.endpanel .card { overflow: auto; flex: 0 1 auto; }
-.endpanel .row { min-height: 40px; padding: 6px 12px; }
-.standings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; margin-top: auto; }
-.standings .av { margin: 0 auto 2px; }
+.endpanel { position: absolute; right: max(24px, 6vw); top: 50%; translate: 0 -50%; max-height: calc(100% - 32px); width: min(460px, 50vw); border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.endtable-wrap { overflow: auto; }
+.endtable { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 20px; }
+.endtable th, .endtable td { padding: 8px 10px; border-top: 1px solid var(--hl); text-align: center; font-weight: 500; }
+.endtable thead th { border-top: 0; padding-top: 10px; vertical-align: bottom; }
+.endtable thead th:first-child { text-align: left; }
+.endtable .av { width: 32px; height: 32px; font-size: 13px; }
+.endtable tbody th { text-align: left; font-weight: 500; }
+.endtable td { font-weight: 600; }
+.endtable td.mine { background: rgba(17, 17, 17, .035); }
+.endtable tr.sum th, .endtable tr.sum td { font-weight: 700; font-size: 17px; border-top: 1px solid var(--hls); }
+.endtable tr.total th, .endtable tr.total td { color: var(--mut); font-weight: 500; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) { .bar-fill { animation: none; } }

@@ -307,13 +307,6 @@ function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
   const winPts = r.gameWon ? r.points.spieler : r.points.gegner;
   const spielerShare = Math.round((r.points.spieler / 88) * 100);
 
-  /** Wert eines Postens aus meiner Sicht */
-  const forMe = (p: (typeof r.postings)[number]) => {
-    const won = (p.winner === 'spieler') === isPlayer(me);
-    return (solo && isPlayer(me) ? 3 : 1) * p.value * (won ? 1 : -1);
-  };
-  const myDelta = r.deltas[me]!;
-
   return (
     <div className="endview" role="dialog" aria-label="Abrechnung">
       <p className="t2 endround">Spiel {table.gameNumber + 1}</p>
@@ -327,49 +320,78 @@ function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
           <div className="bar-mark" />
         </div>
         <div className="ca mu" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
-          <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{solo ? name(r.declarer) : players.map(name).join(', ')}: {r.points.spieler}</span>
-          <span>{r.points.gegner}</span>
+          <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{solo ? name(r.declarer) : players.map(name).join(' und ')}: {r.points.spieler}</span>
+          <span>Gegner: {r.points.gegner}</span>
         </div>
       </div>
       <section className="endpanel gl pop">
-        <div className="card">
-          {r.postings.map((p) => {
-            const v = forMe(p);
-            return (
-              <div className="row" key={p.id}>
-                <span style={{ flex: 1 }}>
-                  {p.label}
-                  {p.kontra > 0 && `, ${KONTRA_NAMES[p.kontra]}`}
-                  {p.multiplier > 1 && ', doppelt'}
-                </span>
-                <b>{signed(v)}</b>
-              </div>
-            );
-          })}
-          <div className="row">
-            <span className="hd" style={{ flex: 1 }}>Für dich</span>
-            <b className="t2" style={{ color: myDelta > 0 ? 'var(--free)' : myDelta < 0 ? 'var(--danger)' : 'var(--ink)' }}>{signed(myDelta)}</b>
-          </div>
+        <div className="card endtable-wrap">
+          <table className="endtable">
+            <thead>
+              <tr>
+                <th scope="col"><span className="ca mu">Posten</span></th>
+                {table.seats.map((s, i) => (
+                  <th scope="col" key={i}>
+                    <span title={name(i as Seat)}>
+                      <Avatar info={s} seat={i as Seat} me={i === me} />
+                    </span>
+                    <span className="sr">{name(i as Seat)}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {r.postings.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row">
+                    {p.label}
+                    {(p.kontra > 0 || p.multiplier > 1) && (
+                      <span className="ca mu">
+                        {p.kontra > 0 && ` ${KONTRA_NAMES[p.kontra]}`}
+                        {p.multiplier > 1 && ' doppelt'}
+                      </span>
+                    )}
+                  </th>
+                  {([0, 1, 2, 3] as Seat[]).map((s) => {
+                    const won = (p.winner === 'spieler') === isPlayer(s);
+                    const v = (solo && isPlayer(s) ? 3 : 1) * p.value * (won ? 1 : -1);
+                    return <td key={s} className={`${v > 0 ? 'pos' : 'neg'}${s === me ? ' mine' : ''}`}>{signed(v)}</td>;
+                  })}
+                </tr>
+              ))}
+              <tr className="sum">
+                <th scope="row">Dieses Spiel</th>
+                {r.deltas.map((d, i) => (
+                  <td key={i} className={`${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}${i === me ? ' mine' : ''}`}>{signed(d)}</td>
+                ))}
+              </tr>
+              <tr className="total">
+                <th scope="row">Stand</th>
+                {table.seats.map((_, i) => (
+                  <td key={i} className={i === me ? 'mine' : ''}>{signed(table.scores[i]! + r.deltas[i]!)}</td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <div className="standings" aria-label="Stand">
-          {table.seats.map((s, i) => {
-            const seat = i as Seat;
-            const total = table.scores[seat]! + r.deltas[seat]!;
-            return (
-              <div key={i}>
-                <Avatar info={s} seat={seat} me={seat === me} />
-                <div className="ca" style={{ fontWeight: 600 }}>{signed(total)}</div>
-                <div className="ca mu">{table.ready.includes(seat) || s.kind === 'bot' ? 'bereit' : ' '}</div>
-              </div>
-            );
-          })}
-        </div>
+        <p className="ca mu" style={{ textAlign: 'center' }}>
+          {waitingText(table, me)}
+        </p>
         <button className="b bp bw" disabled={ready} onClick={() => send({ t: 'next' })}>
           {ready ? 'Warte auf die anderen' : `Bereit für Spiel ${table.gameNumber + 2}`}
         </button>
       </section>
     </div>
   );
+}
+
+/** Wer muss noch bestätigen? */
+function waitingText(table: TableView, me: Seat): string {
+  const open = table.seats
+    .map((s, i) => ({ s, i: i as Seat }))
+    .filter(({ s, i }) => s.kind === 'mensch' && !table.ready.includes(i) && i !== me);
+  if (!open.length) return 'Alle anderen sind bereit';
+  return `Wartet noch auf ${open.map(({ s }) => seatName(s)).join(', ')}`;
 }
 
 function Punkteblock({ table, onClose }: { table: TableView; onClose: () => void }) {
