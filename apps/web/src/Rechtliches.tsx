@@ -1,6 +1,6 @@
 /**
  * Datenschutzerklärung und Impressum. Wortlaut aus der Rechtsklärung vom 23.12.2026.
- * Der Hosting-Absatz stimmt nur, solange die App bei Render läuft.
+ * Der Hosting-Absatz ist neutral, bis der Anbieter feststeht.
  */
 
 // Kontaktangaben für Datenschutz und Impressum, von Laurenz am 23.12.2026 angegeben. Nur hier ändern.
@@ -47,11 +47,10 @@ export function Datenschutz() {
       </p>
 
       <h2 className="hd">Hosting</h2>
+      {/* PLATZHALTER: Anbieter steht noch nicht fest. Den endgültigen Text liefert die Rechtsklärung, sobald er gewählt ist. */}
       <p>
-        Die App läuft bei Render Services, Inc. (USA). Beim Aufruf verarbeitet Render technisch notwendige Daten wie deine IP-Adresse. Dabei
-        können Daten in die USA gelangen. Grundlage dafür sind das EU-US Data Privacy Framework und, falls dieses wegfällt, die
-        Standardvertragsklauseln der EU. Wie lange Render solche Daten aufbewahrt, steht in der{' '}
-        <a href="https://render.com/privacy" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von Render</a>.
+        Die App läuft bei einem Hosting-Anbieter. Beim Aufruf verarbeitet er technisch notwendige Daten wie deine IP-Adresse.
+        [Name des Anbieters, Serverstandort und Link zu seiner Datenschutzerklärung folgen.]
       </p>
 
       <h2 className="hd">Rechtsgrundlage</h2>
