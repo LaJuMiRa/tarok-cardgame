@@ -156,7 +156,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         const say = emote ? null : saying(g, seat);
         return (
           <div key={seat} className={`opp ${POS[r]}`}>
-            {emote && <span className={`bubble pop b${r}`}>{emote.text}</span>}
+            {emote && <span key={emote.at} className={`bubble pop emo b${r}`}>{emote.text}</span>}
             {say && <span key={say.key} className={`bubble pop b${r}${say.strong ? ' strong' : ''}`}>{say.text}</span>}
             <Avatar info={info} seat={seat} me={seat === me} turn={g.turn === seat && g.phase !== 'ende'} />
             <div>
