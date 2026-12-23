@@ -151,7 +151,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
               </div>
               <div className="ca mu tags" style={{ display: 'flex', gap: 4, alignItems: 'center', justifyContent: r === 1 || r === 0 ? 'flex-end' : 'flex-start' }}>
                 {seat === me && myTurn && g.phase === 'spiel'
-                  ? 'Du bist dran'
+                  ? `Du bist dran, ${tricksBy(seat)} ${tricksBy(seat) === 1 ? 'Stich' : 'Stiche'}`
                   : g.phase === 'spiel' || g.phase === 'ende'
                     ? `${tricksBy(seat)} ${tricksBy(seat) === 1 ? 'Stich' : 'Stiche'}`
                     : seat === g.dealer ? 'gibt' : ''}
