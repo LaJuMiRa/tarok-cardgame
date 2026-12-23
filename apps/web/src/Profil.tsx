@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { COLORS, deleteAllData, photoFromFile, Profile, removeFriend, saveProfile, textOn, useFriends, useProfile, useStats } from './profile';
+import { LegalLinks } from './Rechtliches';
 import { LookAvatar } from './ui';
 
 function pct(w: number, n: number): string {
@@ -84,6 +85,7 @@ export function ProfilPage({ onBack, onEdit }: { onBack: () => void; onEdit: () 
       ) : (
         <button className="b bs bw" style={{ color: 'var(--danger)' }} onClick={() => setConfirmDelete(true)}>Profil und Daten löschen</button>
       )}
+      <LegalLinks />
     </main>
   );
 }

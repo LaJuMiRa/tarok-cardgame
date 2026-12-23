@@ -4,7 +4,7 @@ import { Lobby } from './Lobby';
 import { NamePage, ProfilPage } from './Profil';
 import { getProfile, saveProfile, useProfile } from './profile';
 import { Tisch } from './Tisch';
-import { Datenschutz, Impressum, LegalLinks } from './Rechtliches';
+import { Datenschutz, Impressum } from './Rechtliches';
 import { LookAvatar } from './ui';
 
 function codeFromUrl(): string | null {
@@ -65,11 +65,9 @@ export function App() {
           <h1 className="lt">Tarok</h1>
           <p className="mu">Zwanzigerrufen mit deiner Runde</p>
         </div>
-        {profile.name && (
-          <button className="avbtn" aria-label="Dein Profil" onClick={() => setPage('profil')}>
-            <LookAvatar look={profile.look} name={profile.name} className="lg" />
-          </button>
-        )}
+        <button className="avbtn" aria-label="Dein Profil" onClick={() => setPage('profil')}>
+          <LookAvatar look={profile.look} name={profile.name} className="lg" />
+        </button>
       </div>
       {profile.name ? (
         <div className="card row" style={{ borderTop: '1px solid var(--hl)' }}>
@@ -107,7 +105,6 @@ export function App() {
       )}
       {net.error && <p className="err">{net.error}</p>}
       {!net.connected && busy && <p className="ca mu">Verbinde …</p>}
-      <LegalLinks />
     </main>
   );
 }
