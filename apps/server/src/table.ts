@@ -128,7 +128,8 @@ export class Table {
     if (this.match) throw new Error('Die Partie läuft schon');
     const cur = this.seats[seat]!;
     if (cur.kind === 'mensch') throw new Error('Platz ist von einem Menschen besetzt');
-    this.seats[seat] = level ? { kind: 'bot', level, name: this.botName(level) } : { kind: 'frei' };
+    // Beim Ändern der Stärke bleibt es derselbe Bot mit demselben Namen
+    this.seats[seat] = level ? { kind: 'bot', level, name: cur.kind === 'bot' ? cur.name : this.botName(level) } : { kind: 'frei' };
     this.changed();
   }
 
