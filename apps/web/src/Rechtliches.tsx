@@ -1,6 +1,6 @@
 /**
  * Datenschutzerklärung und Impressum. Wortlaut aus der Rechtsklärung vom 23.12.2026.
- * Der Hosting-Absatz ist neutral, bis der Anbieter feststeht.
+ * Hosting: Seite bei Vercel, Spielserver bei Cloudflare (apps/cloudflare). Ändert sich dort etwas, muss der Text mit.
  */
 
 // Kontaktangaben für Datenschutz und Impressum, von Laurenz am 23.12.2026 angegeben. Nur hier ändern.
@@ -32,25 +32,32 @@ export function Datenschutz() {
 
       <h2 className="hd">Was auf deinem Gerät bleibt</h2>
       <p>
-        Name, Bild, Statistik, Freundesliste und zwei zufällige Kennungen (Spieler und Freunde) speichert die App im lokalen Speicher deines
-        Browsers. Das ist nötig, damit dein Profil erhalten bleibt und du nach einem Verbindungsabbruch an deinen Tisch zurückkommst. Statistik
-        und Freundesliste verlassen dein Gerät nicht. Du kannst alles auf der Profilseite oder über die Browserdaten löschen. Es gibt keine
+        Name, Bild, Einstellungen, Statistik, Partien, Freundesliste und zwei zufällige Kennungen (Spieler und Freunde) speichert die App im lokalen Speicher deines
+        Browsers. Das ist nötig, damit dein Profil erhalten bleibt und du nach einem Verbindungsabbruch an deinen Tisch zurückkommst. Statistik,
+        Partien und Freundesliste verlassen dein Gerät nicht. Du kannst alles auf der Profilseite oder über die Browserdaten löschen. Es gibt keine
         Werbung und keine Analyse-Tools.
       </p>
 
       <h2 className="hd">Was beim Spielen übertragen wird</h2>
       <p>
         Name, Bild, beide Kennungen, Spielzüge und Sprüche gehen über den Server. Name, Bild, Sprüche und gespielte Karten sehen die anderen am
-        Tisch. Ihre App erhält auch deine Freundes-Kennung, damit sie dich als Freund merken und auf ihrem Gerät speichern können. Die Daten
-        liegen nur im Arbeitsspeicher und werden spätestens 30 Minuten, nachdem der letzte Spieler weg ist, gelöscht. Ohne einen Namen kannst du
+        Tisch. Ihre App erhält auch deine Freundes-Kennung, damit sie dich als Freund merken und auf ihrem Gerät speichern können. Der
+        Spielserver speichert die Daten, solange es den Tisch gibt, und löscht sie spätestens 30 Minuten, nachdem der letzte Spieler weg ist. In
+        automatischen Sicherungen von Cloudflare können sie bis zu 30 Tage länger bestehen. Ohne einen Namen kannst du
         nicht mitspielen, er muss aber nicht dein echter sein. Ein Bild ist freiwillig.
       </p>
 
       <h2 className="hd">Hosting</h2>
-      {/* PLATZHALTER: Anbieter steht noch nicht fest. Den endgültigen Text liefert die Rechtsklärung, sobald er gewählt ist. */}
       <p>
-        Die App läuft bei einem Hosting-Anbieter. Beim Aufruf verarbeitet er technisch notwendige Daten wie deine IP-Adresse.
-        [Name des Anbieters, Serverstandort und Link zu seiner Datenschutzerklärung folgen.]
+        Die Spieloberfläche liegt bei Vercel Inc. (USA), der Spielserver bei Cloudflare, Inc. (USA). Beide verarbeiten technisch notwendige Daten
+        wie deine IP-Adresse und Angaben zu deinem Browser, um das Spiel auszuliefern und zu schützen. Die Tische selbst laufen in der EU.
+        Verbindungsdaten können auch in den USA verarbeitet werden. Grundlage dafür sind das EU-US Data Privacy Framework und, soweit nötig, die
+        Standardvertragsklauseln der EU.
+      </p>
+      <p>
+        <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Datenschutz bei Vercel</a>
+        <br />
+        <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Datenschutz bei Cloudflare</a>
       </p>
 
       <h2 className="hd">Rechtsgrundlage</h2>

@@ -59,6 +59,11 @@ export type ServerMessage =
   | { t: 'table'; table: TableView }
   | { t: 'left' }
   | { t: 'emote'; seat: Seat; text: string }
-  | { t: 'error'; message: string };
+  /** gone: den Tisch gibt es nicht (mehr), neu verbinden hilft nicht */
+  | { t: 'error'; message: string; gone?: true };
+
+/** Lebenszeichen als blanker Text, damit Cloudflare antworten kann, ohne den Tisch zu wecken */
+export const PING = 'ping';
+export const PONG = 'pong';
 
 export const EMOTES = ['Servus!', 'Guat gspüt!', 'Hoppala', 'Na geh!', 'Weiter geht’s', 'Pfiat eich'];

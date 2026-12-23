@@ -28,3 +28,7 @@ pnpm-debug.log*
 !.vscode/extensions.json
 *.swp
 Thumbs.db
+
+# Cloudflare
+.wrangler/
+.dev.vars

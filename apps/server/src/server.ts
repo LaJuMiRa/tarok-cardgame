@@ -2,27 +2,8 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientMessage, Look, ServerMessage } from './protocol.js';
-import { Table } from './table.js';
-
-interface Client {
-  ws: WebSocket;
-  playerId: string | null;
-  name: string;
-  look?: Look;
-  friendId?: string;
-  table: Table | null;
-}
-
-const HEX = /^#[0-9a-fA-F]{6}$/;
-/** Nur Farben und ein kleines JPEG durchlassen, alles andere verwerfen. */
-export function cleanLook(l: unknown): Look | undefined {
-  if (!l || typeof l !== 'object') return undefined;
-  const { bg, fg, photo } = l as Record<string, unknown>;
-  if (typeof bg !== 'string' || typeof fg !== 'string' || !HEX.test(bg) || !HEX.test(fg)) return undefined;
-  const okPhoto = typeof photo === 'string' && photo.length <= 60_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo);
-  return okPhoto ? { bg, fg, photo } : { bg, fg };
-}
+import { PING, PONG } from './protocol.js';
+import { codeFromQuery, Conn, EMPTY_TABLE_MS, newCode, Room } from './room.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -36,151 +17,76 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-// Ohne 0/O und 1/I/L, damit man Codes gut vorlesen kann
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
 export interface ServerOptions {
   port: number;
   staticDir?: string;
   botDelayMs?: number;
 }
 
-export function startServer(opts: ServerOptions): { server: Server; tables: Map<string, Table>; close(): Promise<void> } {
-  const tables = new Map<string, Table>();
-  const clients = new Set<Client>();
+interface NodeRoom {
+  room: Room;
+  conns: Set<Conn>;
+}
 
-  const send = (c: Client, msg: ServerMessage) => {
-    if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(msg));
-  };
-
-  const broadcast = (table: Table) => {
-    for (const c of clients) {
-      if (c.table === table && c.playerId) send(c, { t: 'table', table: table.view(c.playerId) });
-    }
-  };
-
-  const newCode = () => {
-    let code = '';
-    do {
-      code = Array.from({ length: 5 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
-    } while (tables.has(code));
-    return code;
-  };
+/** Server zum Entwickeln und für den eigenen Rechner. Online läuft dieselbe Room-Klasse bei Cloudflare (apps/cloudflare). */
+export function startServer(opts: ServerOptions): { server: Server; rooms: Map<string, NodeRoom>; close(): Promise<void> } {
+  const rooms = new Map<string, NodeRoom>();
 
   const http = createServer((req, res) => serveStatic(req, res, opts.staticDir));
-  const wss = new WebSocketServer({ server: http, path: '/ws' });
+  const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 128 * 1024 });
 
-  wss.on('connection', (ws) => {
-    const client: Client = { ws, playerId: null, name: '', table: null };
-    clients.add(client);
+  const open = (code: string): NodeRoom => {
+    const conns = new Set<Conn>();
+    const r = { room: new Room(code, { conns: () => conns }, { botDelayMs: opts.botDelayMs }), conns };
+    rooms.set(code, r);
+    return r;
+  };
+  const freeCode = () => {
+    let code = newCode();
+    while (rooms.has(code)) code = newCode();
+    return code;
+  };
+  const drop = (r: NodeRoom) => {
+    if (!r.room.isEmpty() || rooms.get(r.room.code) !== r) return;
+    r.room.dispose();
+    rooms.delete(r.room.code);
+  };
+
+  wss.on('connection', (ws, req) => {
+    const code = codeFromQuery(new URL(req.url ?? '/', 'http://x').searchParams) ?? freeCode();
+    const r = rooms.get(code) ?? open(code);
+    const conn: Conn = {
+      info: null,
+      send: (msg) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      },
+    };
+    r.conns.add(conn);
 
     ws.on('message', (raw) => {
-      let msg: ClientMessage;
-      try {
-        msg = JSON.parse(String(raw));
-      } catch {
-        return send(client, { t: 'error', message: 'Ungültige Nachricht' });
-      }
-      try {
-        handle(client, msg);
-      } catch (e) {
-        send(client, { t: 'error', message: e instanceof Error ? e.message : 'Fehler' });
-      }
+      const text = String(raw);
+      if (text === PING) return ws.send(PONG);
+      r.room.receive(conn, text);
     });
-
+    // Ohne eigene Behandlung würde eine kaputte Verbindung den ganzen Server beenden
+    ws.on('error', () => ws.terminate());
     ws.on('close', () => {
-      clients.delete(client);
-      if (client.table && client.playerId) {
-        const stillHere = [...clients].some((c) => c.table === client.table && c.playerId === client.playerId);
-        if (!stillHere) client.table.disconnect(client.playerId);
-        cleanup(client.table);
-      }
+      r.conns.delete(conn);
+      r.room.closed(conn);
+      if (r.conns.size > 0) return;
+      if (r.room.table) setTimeout(() => drop(r), EMPTY_TABLE_MS).unref();
+      else drop(r);
     });
   });
-
-  function cleanup(table: Table) {
-    // Leere Tische nach 30 Minuten aufräumen
-    setTimeout(() => {
-      const anyone = [...clients].some((c) => c.table === table);
-      if (!anyone && tables.get(table.code) === table) {
-        table.dispose();
-        tables.delete(table.code);
-      }
-    }, 30 * 60 * 1000).unref();
-  }
-
-  function handle(c: Client, msg: ClientMessage) {
-    if (msg.t === 'hello') {
-      const name = String(msg.name ?? '').trim().slice(0, 20);
-      if (!name) throw new Error('Bitte einen Namen eingeben');
-      c.playerId = /^[a-zA-Z0-9-]{8,64}$/.test(msg.playerId) ? msg.playerId : crypto.randomUUID();
-      c.name = name;
-      c.look = cleanLook(msg.look);
-      c.friendId = typeof msg.friendId === 'string' && /^[a-zA-Z0-9-]{8,64}$/.test(msg.friendId) && msg.friendId !== c.playerId ? msg.friendId : undefined;
-      send(c, { t: 'welcome', playerId: c.playerId });
-      // Profil geändert, während man am Tisch sitzt
-      if (c.table && c.table.seatOf(c.playerId) !== null) c.table.join(c.playerId, c.name, c.look, c.friendId);
-      return;
-    }
-    if (!c.playerId) throw new Error('Erst anmelden');
-    const pid = c.playerId;
-
-    switch (msg.t) {
-      case 'create': {
-        const table = new Table(newCode(), pid, { changed: broadcast }, { rules: msg.rules, botDelayMs: opts.botDelayMs });
-        tables.set(table.code, table);
-        c.table = table;
-        table.join(pid, c.name, c.look, c.friendId);
-        return;
-      }
-      case 'join': {
-        const table = tables.get(String(msg.code).toUpperCase());
-        if (!table) throw new Error('Diesen Tisch gibt es nicht (mehr)');
-        c.table = table;
-        table.join(pid, c.name, c.look, c.friendId);
-        return;
-      }
-    }
-
-    const table = c.table;
-    if (!table) throw new Error('Du bist an keinem Tisch');
-    switch (msg.t) {
-      case 'sit':
-        return table.sit(pid, c.name, msg.seat, c.look, c.friendId);
-      case 'bot':
-        return table.setBot(pid, msg.seat, msg.level);
-      case 'rules':
-        return table.setRules(pid, msg.rules);
-      case 'start':
-        return table.start(pid);
-      case 'action':
-        return table.act(pid, msg.action);
-      case 'next':
-        return table.next(pid);
-      case 'emote': {
-        const seat = table.seatOf(pid);
-        if (seat === null) return;
-        const text = String(msg.text).slice(0, 40);
-        for (const o of clients) if (o.table === table) send(o, { t: 'emote', seat, text });
-        return;
-      }
-      case 'leave':
-        table.leave(pid);
-        c.table = null;
-        send(c, { t: 'left' });
-        cleanup(table);
-        return;
-    }
-  }
 
   http.listen(opts.port);
   return {
     server: http,
-    tables,
+    rooms,
     close: () =>
       new Promise((resolve) => {
-        for (const t of tables.values()) t.dispose();
-        for (const c of clients) c.ws.terminate();
+        for (const r of rooms.values()) r.room.dispose();
+        for (const ws of wss.clients) ws.terminate();
         wss.close();
         http.close(() => resolve());
       }),
@@ -192,8 +98,13 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, dir?: string) {
     res.writeHead(404).end('Kein Frontend gebaut');
     return;
   }
-  const url = new URL(req.url ?? '/', 'http://x');
-  let path = normalize(join(dir, decodeURIComponent(url.pathname)));
+  let path: string;
+  try {
+    path = normalize(join(dir, decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)));
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   if (!path.startsWith(dir)) {
     res.writeHead(403).end();
     return;

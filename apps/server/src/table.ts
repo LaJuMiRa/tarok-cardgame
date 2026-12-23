@@ -14,6 +14,18 @@ export interface TableEvents {
   changed(table: Table): void;
 }
 
+/** Alles, was man braucht, um einen Tisch später weiterzuspielen (reine Daten). */
+export interface TableSnapshot {
+  code: string;
+  hostId: string;
+  rules: RuleOptions;
+  seats: SeatInfo[];
+  match: MatchState | null;
+  ready: Seat[];
+  seed: number;
+  botDelayMs: number;
+}
+
 /** Ein privater Tisch. Der Server ist die einzige Instanz, die alle Karten kennt. */
 export class Table {
   readonly code: string;
@@ -33,6 +45,29 @@ export class Table {
     this.botDelayMs = opts.botDelayMs ?? 900;
   }
   botDelayMs: number;
+
+  snapshot(): TableSnapshot {
+    const { code, hostId, rules, seats, match, seed, botDelayMs } = this;
+    return { code, hostId, rules, seats, match, ready: [...this.ready], seed, botDelayMs };
+  }
+
+  static restore(s: TableSnapshot, events: TableEvents): Table {
+    const t = new Table(s.code, s.hostId, events, { rules: s.rules, seed: s.seed, botDelayMs: s.botDelayMs });
+    t.seats = s.seats;
+    t.match = s.match;
+    t.ready = new Set(s.ready);
+    return t;
+  }
+
+  /** Nach dem Wiederherstellen: wer ist wirklich noch verbunden? */
+  syncConnected(present: Set<string>): void {
+    for (const s of this.seats) if (s.kind === 'mensch') s.connected = present.has(s.playerId);
+  }
+
+  /** Ist nach dem Wiederherstellen ein Bot am Zug, spielt er weiter. */
+  resume(): void {
+    this.scheduleBot();
+  }
 
   seatOf(playerId: string): Seat | null {
     const i = this.seats.findIndex((s) => s.kind === 'mensch' && s.playerId === playerId);

@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tarok-server",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "TISCH", "class_name": "Tisch" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tisch"] }],
+  // Nur Fehler protokollieren: Aufrufprotokolle würden IP-Adressen und Tisch-Codes speichern
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}
