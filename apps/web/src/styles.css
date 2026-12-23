@@ -9,6 +9,8 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* Kein Zoomen am Handy durch Doppeltippen */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--paper); color: var(--ink);
   font-family: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; font-size: 17px; line-height: 24px;
@@ -24,7 +26,7 @@ h1, h2, h3, p { margin: 0; }
 .code { font: 600 28px/34px "SF Mono", ui-monospace, Menlo, monospace; letter-spacing: .12em; }
 
 .b {
-  appearance: none; font: 600 17px/24px inherit; font-family: inherit; border-radius: 14px; min-height: 50px; padding: 0 20px;
+  appearance: none; font: inherit; font-size: 17px; line-height: 24px; font-weight: 600; border-radius: 14px; min-height: 50px; padding: 0 20px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; border: 1px solid transparent;
   transition: transform 120ms var(--ease);
 }
@@ -260,3 +262,85 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 .coach { position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--card-w) * 1.786 * .58 + 20px); width: min(320px, 36vw); border-radius: 18px; padding: 14px 16px; z-index: 12; }
 .coach-t { font-size: 15px; line-height: 21px; margin-top: 4px; color: var(--ink2); }
 .endview ~ .coach, .coach.atend { bottom: 20px; }
+
+/* Startseite „Die Trull“: Hochformat als Grundlage */
+.start {
+  --cw: min(108px, 27vw); --step: calc(var(--cw) * .85);
+  position: relative; min-height: 100vh; min-height: 100dvh; background: var(--surface);
+  display: flex; flex-direction: column;
+  padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+.st-main { display: contents; }
+.st-head { order: 1; padding-right: 56px; }
+.st-sub { font-size: 15px; line-height: 20px; color: var(--ink2); }
+.st-av { position: absolute; right: max(24px, env(safe-area-inset-right)); top: max(24px, env(safe-area-inset-top)); padding: 0; border: 0; }
+.st-av .av { width: 34px; height: 34px; font-size: 13px; }
+.fan {
+  order: 2; position: relative; flex: none; align-self: center;
+  width: calc(var(--step) * 2 + var(--cw)); height: calc(var(--cw) * 643 / 360 + 26px); margin: clamp(16px, 3vh, 28px) 0 clamp(16px, 3vh, 24px);
+}
+.fc {
+  position: absolute; bottom: 10px; width: var(--cw); aspect-ratio: 360 / 643; border-radius: calc(var(--cw) * .08);
+  transform-origin: 50% 100%; background: var(--surface);
+  box-shadow: 0 1px 2px rgba(17, 17, 17, .10), 0 6px 18px rgba(17, 17, 17, .08);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.fc1 { left: 0; transform: translateY(10px) rotate(-11deg); }
+.fc2 { left: var(--step); z-index: 1; }
+.fc3 { left: calc(var(--step) * 2); transform: translateY(10px) rotate(11deg); z-index: 2; }
+.st-form { order: 3; display: flex; flex-direction: column; width: 100%; max-width: 440px; align-self: center; }
+.st-lbl { display: block; margin: 0 0 6px 4px; }
+.st-go { margin-top: 10px; }
+.st-or { display: flex; align-items: center; gap: 10px; margin: 14px 4px 10px; }
+.st-or span { flex: 1; height: 1px; background: var(--hl); }
+.st-join { display: flex; gap: 8px; }
+.st-join .f.code { font-size: 20px; min-width: 0; letter-spacing: .12em; }
+.st-join .b { flex: none; padding: 0 18px; }
+.st-form .err, .st-form > .ca { margin-top: 10px; }
+.st-links { order: 4; display: flex; gap: 8px; justify-content: center; margin-top: auto; padding-top: 28px; }
+.lnk {
+  appearance: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px 0 12px;
+  border: 1px solid var(--hls); border-radius: 999px; background: var(--surface); font: inherit; font-size: 15px; font-weight: 600;
+  color: var(--ink); cursor: pointer;
+}
+.lnk .ic { width: 18px; height: 18px; }
+.lnk:hover { background: var(--paper); }
+.lnk:focus-visible { outline: 2px solid var(--c3); outline-offset: 2px; }
+
+/* Handy quer: links Titel, Trull und Links, rechts das schwebende Formular */
+@media (orientation: landscape) and (max-height: 540px) {
+  .start {
+    --cw: min(92px, calc((100dvh - 236px) * 360 / 643)); --step: calc(var(--cw) * .91);
+    height: 100dvh; min-height: 0; overflow: hidden;
+    display: grid; grid-template-columns: 1fr min(372px, 48vw); grid-template-rows: auto 1fr auto; column-gap: 24px;
+    padding-top: max(26px, env(safe-area-inset-top)); padding-bottom: max(20px, env(safe-area-inset-bottom));
+    padding-left: max(40px, env(safe-area-inset-left));
+  }
+  .st-head { grid-column: 1; grid-row: 1; padding-right: 0; }
+  .st-head .lt { font-size: 40px; line-height: 44px; }
+  .fan { grid-column: 1; grid-row: 2; align-self: center; justify-self: start; margin: 0 0 0 16px; }
+  .st-form {
+    grid-column: 2; grid-row: 1 / 4; align-self: center; margin-top: 30px; max-width: none; padding: 16px; border-radius: 24px;
+    background: rgba(250, 250, 247, .8); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .7); box-shadow: 0 8px 24px rgba(17, 17, 17, .10), inset 0 1px 0 rgba(255, 255, 255, .8);
+  }
+  .st-links { grid-column: 1; grid-row: 3; justify-content: flex-start; padding-top: 0; margin: 0; }
+  .st-av { top: max(16px, env(safe-area-inset-top)); }
+}
+
+/* Computer: links die Trull auf Papier, rechts Titel und Formular */
+@media (min-width: 1000px) and (min-height: 620px) {
+  .start { --cw: min(176px, 12.5vw, 32vh); --step: calc(var(--cw) * .85); display: grid; grid-template-columns: 53fr 47fr; padding: 0; height: 100vh; }
+  .start::before { content: ''; grid-column: 1; grid-row: 1; background: var(--paper); border-right: 1px solid var(--hl); }
+  .fan { grid-column: 1; grid-row: 1; align-self: center; justify-self: center; margin: 0; }
+  .fc1 { transform: translateY(10px) rotate(-10deg); }
+  .fc3 { transform: translateY(10px) rotate(10deg); }
+  .st-main { display: flex; flex-direction: column; grid-column: 2; grid-row: 1; align-self: center; width: min(440px, 100%); margin-left: clamp(40px, 7vw, 100px); }
+  .st-head { padding: 0; }
+  .st-head .lt { font-size: 64px; line-height: 68px; letter-spacing: -.5px; }
+  .st-sub { font-size: 18px; line-height: 24px; margin-top: 6px; }
+  .st-form { margin-top: 36px; max-width: none; }
+  .st-go { margin-top: 12px; }
+  .st-links { justify-content: flex-start; margin-top: 28px; padding: 0; }
+  .st-av { right: 40px; top: 30px; }
+}

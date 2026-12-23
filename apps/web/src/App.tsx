@@ -31,6 +31,9 @@ export function App() {
     }
   }, []);
 
+  // Name im Profil geändert, dann auch hier
+  useEffect(() => setName(profile.name), [profile.name]);
+
   useEffect(() => {
     if (net.error || net.table) setBusy(false);
   }, [net.error, net.table]);
@@ -45,10 +48,11 @@ export function App() {
   if (page === 'profil') return <ProfilPage onBack={() => setPage('start')} onEdit={() => setPage('name')} />;
   if (page === 'name') return <NamePage onDone={() => setPage(profile.name ? 'profil' : 'start')} />;
 
-  const valid = (profile.name || name).trim().length > 0;
-  /** Beim ersten Mal wird der eingetippte Name zum Profil. */
+  const valid = name.trim().length > 0;
+  /** Der eingetippte Name wird zum Profilnamen. */
   const ensureName = () => {
-    if (!profile.name) saveProfile({ ...profile, name });
+    const n = name.trim();
+    if (n && n !== profile.name) saveProfile({ ...profile, name: n });
   };
   const create = () => {
     ensureName();
@@ -61,57 +65,60 @@ export function App() {
     setBusy(true);
     login(code.trim().toUpperCase());
   };
+  const canJoin = valid && code.trim().length >= 4 && !busy;
 
   return (
-    <main className="page">
-      <div className="topbar">
-        <div>
-          <h1 className="lt">Tarok</h1>
-          <p className="mu">Zwanzigerrufen mit deiner Runde</p>
-        </div>
-        <button className="avbtn" aria-label="Dein Profil" onClick={() => setPage('profil')}>
-          <LookAvatar look={profile.look} name={profile.name} className="lg" />
-        </button>
+    <main className="start">
+      <button className="gb gl st-av" aria-label="Dein Profil" onClick={() => setPage('profil')}>
+        <LookAvatar look={profile.look} name={name.trim() || profile.name || '?'} />
+      </button>
+      <div className="fan" role="img" aria-label="Die Trull: Sküs, XXI und Pagat">
+        <img className="fc fc1" src="/karten/t21.svg" alt="" draggable={false} />
+        <img className="fc fc2" src="/karten/sk.svg" alt="" draggable={false} />
+        <img className="fc fc3" src="/karten/t1.svg" alt="" draggable={false} />
       </div>
-      {profile.name ? (
-        <div className="card row" style={{ borderTop: '1px solid var(--hl)' }}>
-          <span className="ca mu" style={{ flex: 1 }}>Du spielst als <strong style={{ color: 'var(--ink)' }}>{profile.name}</strong></span>
-          <button className="pick sm" onClick={() => setPage('name')}>Ändern</button>
-        </div>
-      ) : (
-        <label className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="ca mu">Dein Name am Tisch</span>
-          <input className="f" value={name} maxLength={20} autoComplete="nickname" onChange={(e) => setName(e.target.value)} placeholder="z. B. Laurenz" />
-        </label>
-      )}
-      {urlCode ? (
-        <button className="b bp bw" disabled={!valid || busy} onClick={join}>
-          Tisch {urlCode} beitreten
-        </button>
-      ) : (
-        <>
-          <button className="b bp bw" disabled={!valid || busy} onClick={create}>
-            Tisch eröffnen
-          </button>
-          <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="ca mu">Oder mit Code beitreten</span>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input className="f code" style={{ fontSize: 20 }} value={code} maxLength={6} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCDE" aria-label="Tisch-Code" />
-              <button className="b bs" disabled={!valid || code.trim().length < 4 || busy} onClick={join}>
-                Beitreten
+      <div className="st-main">
+        <header className="st-head">
+          <h1 className="lt">Tarok</h1>
+          <p className="st-sub">Zwanzigerrufen mit deiner Runde</p>
+        </header>
+        <form className="st-form" onSubmit={(e) => { e.preventDefault(); if (urlCode) join(); else if (valid && !busy) create(); }}>
+          <label htmlFor="nm" className="ca mu st-lbl">Dein Name am Tisch</label>
+          <input id="nm" className="f" value={name} maxLength={20} autoComplete="nickname" onChange={(e) => setName(e.target.value)} placeholder="z. B. Laurenz" />
+          {urlCode ? (
+            <button type="submit" className="b bp bw st-go" disabled={!valid || busy}>
+              Tisch {urlCode} beitreten
+            </button>
+          ) : (
+            <>
+              <button type="submit" className="b bp bw st-go" disabled={!valid || busy}>
+                Tisch eröffnen
               </button>
-            </div>
-          </div>
-        </>
-      )}
-      {!urlCode && (
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="b bs" style={{ flex: 1 }} onClick={() => setPage('tutorial')}>Tutorial</button>
-          <button className="b bs" style={{ flex: 1 }} onClick={() => setPage('regeln')}>Regeln</button>
-        </div>
-      )}
-      {net.error && <p className="err">{net.error}</p>}
-      {!net.connected && busy && <p className="ca mu">Verbinde …</p>}
+              <div className="st-or ca mu"><span />oder<span /></div>
+              <div className="st-join">
+                <input className="f code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (canJoin) join(); } }}
+                  placeholder="ABCDE" aria-label="Tisch-Code" autoCapitalize="characters" autoComplete="off" />
+                <button type="button" className="b bs" disabled={!canJoin} onClick={join}>Beitreten</button>
+              </div>
+            </>
+          )}
+          {net.error && <p className="err">{net.error}</p>}
+          {!net.connected && busy && <p className="ca mu">Verbinde …</p>}
+        </form>
+        {!urlCode && (
+          <nav className="st-links">
+            <button className="lnk" onClick={() => setPage('tutorial')}>
+              <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></svg>
+              Tutorial
+            </button>
+            <button className="lnk" onClick={() => setPage('regeln')}>
+              <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM8 7h7" /></svg>
+              Regeln
+            </button>
+          </nav>
+        )}
+      </div>
     </main>
   );
 }
