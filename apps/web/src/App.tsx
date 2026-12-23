@@ -81,7 +81,7 @@ export function App() {
           <span className="ca mu">Dein Name am Tisch</span>
           <input className="f" value={name} maxLength={20} autoComplete="nickname" onChange={(e) => setName(e.target.value)} placeholder="z. B. Laurenz" />
           <span className="ca mu" style={{ marginTop: 4 }}>
-            Bleibt nur auf diesem Gerät. <a href="/datenschutz">Datenschutz</a>
+            Wird auf diesem Gerät gespeichert. <a href="/datenschutz">Datenschutz</a>
           </span>
         </label>
       )}
