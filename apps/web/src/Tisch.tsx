@@ -19,6 +19,10 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
   const g = table.game;
   const me = table.mySeat;
   const [menu, setMenu] = useState<null | 'main' | 'emote' | 'flaeche'>(null);
+  // Das Menü bleibt beim Schließen mit seinem letzten Inhalt stehen, bis es ausgeblendet ist
+  const [lastMenu, setLastMenu] = useState<'main' | 'emote' | 'flaeche'>('main');
+  useEffect(() => { if (menu) setLastMenu(menu); }, [menu]);
+  const view = menu ?? lastMenu;
   const settings = useSettings();
   const [sheet, setSheet] = useState<null | 'punkte' | 'regeln'>(null);
   const trickView = useTrickDisplay(g);
@@ -100,13 +104,14 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         </div>
       </div>
 
+      {menu && <div className="menu-catch" aria-hidden="true" onClick={() => setMenu(null)} />}
       <div className="tmenu">
         <button className="gb gl" aria-label="Menü" aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu(menu ? null : 'main')}>
           <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" /></svg>
         </button>
-        {menu && (
-          <div className="gl menu" role="menu" key={menu}>
-            {menu === 'main' ? (
+        <div className="gl menu" role="menu" data-open={!!menu} aria-hidden={!menu} inert={!menu}>
+          <div className={`menu-pane${view === 'main' ? '' : ' sub'}`} key={view}>
+            {view === 'main' ? (
               <>
                 <button role="menuitem" className="mi" onClick={() => setMenu('emote')}>
                   <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>Spruch schicken
@@ -125,7 +130,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
                   <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--danger)' }}><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" /></svg>Tisch verlassen
                 </button>
               </>
-            ) : menu === 'flaeche' ? (
+            ) : view === 'flaeche' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6 }}>
                 {FLAECHEN.map(([k, nm]) => (
                   <button key={k} className="pick flpick" aria-pressed={settings.flaeche === k} onClick={() => { saveSettings({ flaeche: k }); setMenu(null); }}>
@@ -141,7 +146,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
               </div>
             )}
           </div>
-        )}
+        </div>
       </div>
 
       {[1, 2, 3, 0].map((r) => {
