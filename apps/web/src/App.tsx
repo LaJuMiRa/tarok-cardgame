@@ -78,9 +78,6 @@ export function App() {
         <label className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="ca mu">Dein Name am Tisch</span>
           <input className="f" value={name} maxLength={20} autoComplete="nickname" onChange={(e) => setName(e.target.value)} placeholder="z. B. Laurenz" />
-          <span className="ca mu" style={{ marginTop: 4 }}>
-            Wird auf diesem Gerät gespeichert. <a href="/datenschutz">Datenschutz</a>
-          </span>
         </label>
       )}
       {urlCode ? (
