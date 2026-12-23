@@ -22,7 +22,7 @@ export class Table {
   seats: SeatInfo[] = [{ kind: 'frei' }, { kind: 'frei' }, { kind: 'frei' }, { kind: 'frei' }];
   match: MatchState | null = null;
   ready = new Set<Seat>();
-  private botTimer: NodeJS.Timeout | null = null;
+  private botTimer: ReturnType<typeof setTimeout> | null = null;
   private seed: number;
 
   constructor(code: string, hostId: string, private events: TableEvents, opts: { rules?: Partial<RuleOptions>; seed?: number; botDelayMs?: number } = {}) {

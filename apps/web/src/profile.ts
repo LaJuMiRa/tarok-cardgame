@@ -53,9 +53,33 @@ export interface Friend {
   spiele: number;
 }
 
+/** Code des Übungstisches im Tutorial: zählt nicht in die Statistik */
+export const TUTORIAL_CODE = 'UEBEN';
+
 const PROFILE_KEY = 'tarok.profile';
 const FRIENDS_KEY = 'tarok.friends';
 const FRIEND_ID_KEY = 'tarok.friendId';
+const SETTINGS_KEY = 'tarok.settings';
+const MATCHES_KEY = 'tarok.partien';
+
+export type Flaeche = 'weiss' | 'holz' | 'filz';
+export const FLAECHEN: [Flaeche, string][] = [['weiss', 'Weiß'], ['holz', 'Holz'], ['filz', 'Grüner Filz']];
+
+export interface Settings {
+  flaeche: Flaeche;
+}
+
+/** Eine gespielte Partie, wie sie in der Liste "Partien" steht */
+export interface MatchRecord {
+  code: string;
+  startedAt: number;
+  lastAt: number;
+  spiele: number;
+  /** Namen am Tisch, eigener Sitz als "Du" */
+  names: string[];
+  scores: number[];
+  mySeat: number;
+}
 const STATS_KEY = 'tarok.stats';
 
 function read<T>(key: string): T | null {
@@ -79,6 +103,22 @@ let profile: Profile = read<Profile>(PROFILE_KEY) ?? {
 };
 let stats: Stats = { ...emptyStats(), ...(read<Stats>(STATS_KEY) ?? {}) };
 let friends: Friend[] = read<Friend[]>(FRIENDS_KEY) ?? [];
+let settings: Settings = { flaeche: 'weiss', ...(read<Settings>(SETTINGS_KEY) ?? {}) };
+let matches: MatchRecord[] = read<MatchRecord[]>(MATCHES_KEY) ?? [];
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(subscribe, () => settings);
+}
+
+export function saveSettings(patch: Partial<Settings>): void {
+  settings = { ...settings, ...patch };
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  notify();
+}
+
+export function useMatches(): MatchRecord[] {
+  return useSyncExternalStore(subscribe, () => matches);
+}
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -99,10 +139,12 @@ export function friendId(): string {
 
 /** Alles löschen, was das Spiel auf diesem Gerät gespeichert hat. */
 export function deleteAllData(): void {
-  for (const k of [PROFILE_KEY, STATS_KEY, FRIENDS_KEY, FRIEND_ID_KEY, 'tarok.playerId', 'tarok.name']) localStorage.removeItem(k);
+  for (const k of [PROFILE_KEY, STATS_KEY, FRIENDS_KEY, FRIEND_ID_KEY, SETTINGS_KEY, MATCHES_KEY, 'tarok.playerId', 'tarok.name']) localStorage.removeItem(k);
   profile = { name: '', look: { bg: COLORS[0]![0], fg: COLORS[0]![1] } };
   stats = emptyStats();
   friends = [];
+  settings = { flaeche: 'weiss' };
+  matches = [];
   notify();
 }
 
@@ -146,7 +188,7 @@ export function removeFriend(id: string): void {
 /** Ein fertiges Spiel in die eigene Statistik übernehmen (jedes Spiel nur einmal). */
 export function recordGame(table: TableView, g: PlayerView): void {
   const r = g.result;
-  if (!r || g.myParty === null) return;
+  if (!r || g.myParty === null || table.code === TUTORIAL_CODE) return;
   const key = `${table.code}-${table.gameNumber}`;
   if (stats.seen.includes(key)) return;
   const s: Stats = structuredClone(stats);
@@ -168,6 +210,15 @@ export function recordGame(table: TableView, g: PlayerView): void {
   }
   stats = s;
   localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  // Partie in der Liste nachführen (Punktestand nach diesem Spiel)
+  const scores = table.scores.map((x, i) => x + (r.deltas[i] ?? 0));
+  const names = table.seats.map((x, i) => (i === g.seat ? 'Du' : x.kind === 'frei' ? 'Frei' : x.name));
+  const prev = matches.find((m) => m.code === table.code && Date.now() - m.lastAt < 12 * 3600_000);
+  const rec: MatchRecord = prev
+    ? { ...prev, lastAt: Date.now(), spiele: prev.spiele + 1, names, scores }
+    : { code: table.code, startedAt: Date.now(), lastAt: Date.now(), spiele: 1, names, scores, mySeat: g.seat };
+  matches = [rec, ...matches.filter((m) => m !== prev)].slice(0, 50);
+  localStorage.setItem(MATCHES_KEY, JSON.stringify(matches));
   // Freunde am Tisch: Name und Bild aktuell halten, gemeinsame Spiele zählen
   const atTable = new Map(table.seats.flatMap((x) => (x.kind === 'mensch' && x.friendId ? [[x.friendId, x] as const] : [])));
   if (friends.some((f) => atTable.has(f.id))) {

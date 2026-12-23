@@ -1,7 +1,17 @@
 import { useRef, useState } from 'react';
-import { COLORS, deleteAllData, photoFromFile, Profile, removeFriend, saveProfile, textOn, useFriends, useProfile, useStats } from './profile';
+import { COLORS, deleteAllData, FLAECHEN, photoFromFile, Profile, removeFriend, saveProfile, saveSettings, textOn, useFriends, useMatches, useProfile, useSettings, useStats } from './profile';
 import { LegalLinks } from './Rechtliches';
 import { LookAvatar } from './ui';
+
+function dateLabel(t: number): string {
+  const d = new Date(t);
+  const today = new Date();
+  const y = new Date(today.getTime() - 86400_000);
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  if (same(d, today)) return 'Heute';
+  if (same(d, y)) return 'Gestern';
+  return d.toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+}
 
 function pct(w: number, n: number): string {
   return n ? `${Math.round((w / n) * 100)} %` : '–';
@@ -22,6 +32,8 @@ export function ProfilPage({ onBack, onEdit }: { onBack: () => void; onEdit: () 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const s = useStats();
   const friends = useFriends();
+  const matches = useMatches();
+  const settings = useSettings();
   const rows: [string, string, string][] = [
     ['Normalspiel', `${s.contracts.normal.n} ${s.contracts.normal.n === 1 ? 'Spiel' : 'Spiele'}`, pct(s.contracts.normal.w, s.contracts.normal.n)],
     ['Farbler', `${s.contracts.farbler.n} ${s.contracts.farbler.n === 1 ? 'Spiel' : 'Spiele'}`, pct(s.contracts.farbler.w, s.contracts.farbler.n)],
@@ -55,6 +67,29 @@ export function ProfilPage({ onBack, onEdit }: { onBack: () => void; onEdit: () 
         </div>
       </section>
       <section>
+        <h2 className="hd" style={{ marginBottom: 8 }}>Partien</h2>
+        {matches.length === 0 ? (
+          <p className="ca mu">Hier stehen deine gespielten Partien mit dem Endstand.</p>
+        ) : (
+          <div className="card">
+            {matches.slice(0, 10).map((m) => {
+              const mine = m.scores[m.mySeat] ?? 0;
+              const best = Math.max(...m.scores);
+              const leader = m.names[m.scores.indexOf(best)] ?? '';
+              return (
+                <div className="row" key={m.code + m.startedAt}>
+                  <div style={{ flex: 1 }}>
+                    <div className="hd">{dateLabel(m.lastAt)}</div>
+                    <div className="ca mu">{m.spiele} {m.spiele === 1 ? 'Spiel' : 'Spiele'}, {leader === 'Du' ? 'du hast geführt' : `${leader} hat geführt`}</div>
+                  </div>
+                  <span className="hd" style={{ color: mine > 0 ? 'var(--free)' : mine < 0 ? 'var(--danger)' : 'var(--ink)' }}>{mine > 0 ? `+${mine}` : mine < 0 ? `−${-mine}` : '0'}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <section>
         <h2 className="hd" style={{ marginBottom: 8 }}>Freunde</h2>
         {friends.length === 0 ? (
           <p className="ca mu">Nach einer Partie kannst du dir Mitspieler als Freunde merken. Eingeladen wird weiter mit dem Link.</p>
@@ -72,6 +107,19 @@ export function ProfilPage({ onBack, onEdit }: { onBack: () => void; onEdit: () 
             ))}
           </div>
         )}
+      </section>
+      <section>
+        <h2 className="hd" style={{ marginBottom: 8 }}>Einstellungen</h2>
+        <div className="card" style={{ padding: 16 }}>
+          <p className="ca mu" style={{ marginBottom: 10 }}>Tischfläche beim Spielen</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="radiogroup" aria-label="Tischfläche">
+            {FLAECHEN.map(([k, nm]) => (
+              <button key={k} className="pick flpick" role="radio" aria-checked={settings.flaeche === k} aria-pressed={settings.flaeche === k} onClick={() => saveSettings({ flaeche: k })}>
+                <span className={`flsw tbl-${k}`} aria-hidden="true" />{nm}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
       <p className="ca mu">Profil, Statistik und Freunde sind nur auf diesem Gerät gespeichert. Löschst du die Browserdaten, sind sie weg.</p>
       {confirmDelete ? (

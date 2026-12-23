@@ -68,25 +68,21 @@ export function Datenschutz() {
   );
 }
 
+/** Das Impressum steht auf Laurenz' Homepage. */
+export const IMPRESSUM_URL = 'https://laurenz-rauscher.at/impressum/';
+
+/** Alte Adresse /impressum leitet auf die Homepage weiter. */
 export function Impressum() {
-  return (
-    <main className="page legal">
-      <Back />
-      <h1 className="t2">Impressum</h1>
-      <h2 className="hd">Offenlegung nach § 25 Mediengesetz</h2>
-      <p>Medieninhaber: {KONTAKT.name}, {KONTAKT.wohnort}</p>
-      <p>Kontakt: {KONTAKT.email}</p>
-      <p>Privates, kostenloses Kartenspiel ohne Werbung.</p>
-    </main>
-  );
+  location.replace(IMPRESSUM_URL);
+  return null;
 }
 
-/** Kleine Links unten auf der Startseite */
+/** Kleine Links unten auf der Profilseite */
 export function LegalLinks() {
   return (
     <nav className="ca mu legal-links" aria-label="Rechtliches">
       <a href="/datenschutz">Datenschutz</a>
-      <a href="/impressum">Impressum</a>
+      <a href={IMPRESSUM_URL} target="_blank" rel="noopener noreferrer">Impressum</a>
     </nav>
   );
 }

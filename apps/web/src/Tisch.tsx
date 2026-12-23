@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Action, cardName, CardId, PlayedCard, PlayerView, Seat } from '@tarok/engine';
 import { EMOTES, TableView } from '../../server/src/protocol';
 import { actionHint, actionLabel, calledName, contractName, KONTRA_NAMES, premiumName, sayText } from './labels';
-import { Emote, send } from './net';
-import { addFriend, recordGame, useFriends } from './profile';
+import { useActions } from './actions';
+import type { Emote } from './net';
+import { addFriend, FLAECHEN, TUTORIAL_CODE, recordGame, saveSettings, useFriends, useSettings } from './profile';
+import { RegelnListe } from './Regeln';
 import { Avatar, CardImg, seatName } from './ui';
 
 const POS = ['me', 'right', 'top', 'left'] as const;
@@ -12,14 +14,44 @@ function rel(seat: Seat, me: Seat): number {
   return (seat - me + 4) % 4;
 }
 
-export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emote[]; error: string | null }) {
+export function Tisch({ table, emotes, error, coach }: { table: TableView; emotes: Emote[]; error: string | null; coach?: ReactNode }) {
+  const A = useActions();
   const g = table.game;
   const me = table.mySeat;
-  const [menu, setMenu] = useState<null | 'main' | 'emote'>(null);
-  const [sheet, setSheet] = useState<null | 'punkte'>(null);
+  const [menu, setMenu] = useState<null | 'main' | 'emote' | 'flaeche'>(null);
+  const settings = useSettings();
+  const [sheet, setSheet] = useState<null | 'punkte' | 'regeln'>(null);
   const trickView = useTrickDisplay(g);
   const banner = useCallBanner(g, table);
   const handRef = useFlip(g?.hand ?? []);
+  // Tastenkürzel am Computer: 1 bis 0 spielt die Karte an dieser Stelle, Enter bestätigt,
+  // S öffnet die Sprüche, P den Punkteblock, Esc schließt.
+  const keyState = useRef({ g, A: null as null | ReturnType<typeof useActions> });
+  const A0 = useActions();
+  keyState.current = { g, A: A0 };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const { g: v, A: act } = keyState.current;
+      if (!v || !act) return;
+      if (e.key === 'Escape') { setMenu(null); setSheet(null); return; }
+      if (e.key === 'p' || e.key === 'P') { setSheet((x) => (x === 'punkte' ? null : 'punkte')); return; }
+      if (e.key === 's' || e.key === 'S') { setMenu((x) => (x === 'emote' ? null : 'emote')); return; }
+      if (e.key === 'Enter') {
+        const main = document.querySelector<HTMLButtonElement>('.panel .opt.main, .endpanel .b.bp:not(:disabled)');
+        if (main && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); main.click(); }
+        return;
+      }
+      if (/^[0-9]$/.test(e.key) && v.phase === 'spiel') {
+        const idx = e.key === '0' ? 9 : Number(e.key) - 1;
+        const c = v.hand[idx];
+        if (c && v.legal.some((x) => x.type === 'karte' && x.karte === c)) act.act({ type: 'karte', karte: c });
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
   // Fertige Spiele zählen in die eigene Statistik
   useEffect(() => {
     if (g?.phase === 'ende' && g.result) recordGame(table, g);
@@ -36,7 +68,7 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
     return (
       <main className="page">
         <p>Die Partie läuft. Du schaust zu.</p>
-        <button className="b bs" onClick={() => send({ t: 'leave' })}>Zurück</button>
+        <button className="b bs" onClick={() => A.leave()}>Zurück</button>
       </main>
     );
   }
@@ -48,7 +80,7 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
   const tricksBy = (s: Seat) => g.tricks.filter((t) => t.winner === s).length;
 
   return (
-    <div className="table">
+    <div className={`table tbl-${settings.flaeche}`}>
       <div className="rotate">
         <p className="t2">Bitte quer halten</p>
         <p className="mu">Am Tisch spielt man im Querformat.</p>
@@ -78,13 +110,23 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
               <>
                 <button role="menuitem" className="mi" onClick={() => setMenu('emote')}>Spruch schicken</button>
                 <button role="menuitem" className="mi" onClick={() => { setSheet('punkte'); setMenu(null); }}>Punkteblock</button>
+                <button role="menuitem" className="mi" onClick={() => { setSheet('regeln'); setMenu(null); }}>Regeln</button>
+                <button role="menuitem" className="mi" onClick={() => setMenu('flaeche')}>Tischfläche</button>
                 <div style={{ height: 1, background: 'var(--hl)', margin: '4px 8px' }} />
-                <button role="menuitem" className="mi" style={{ color: 'var(--danger)' }} onClick={() => send({ t: 'leave' })}>Tisch verlassen</button>
+                <button role="menuitem" className="mi" style={{ color: 'var(--danger)' }} onClick={() => A.leave()}>Tisch verlassen</button>
               </>
+            ) : menu === 'flaeche' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6 }}>
+                {FLAECHEN.map(([k, nm]) => (
+                  <button key={k} className="pick flpick" aria-pressed={settings.flaeche === k} onClick={() => { saveSettings({ flaeche: k }); setMenu(null); }}>
+                    <span className={`flsw tbl-${k}`} aria-hidden="true" />{nm}
+                  </button>
+                ))}
+              </div>
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: 6 }}>
                 {EMOTES.map((e) => (
-                  <button key={e} className="pick" onClick={() => { send({ t: 'emote', text: e }); setMenu(null); }}>{e}</button>
+                  <button key={e} className="pick" onClick={() => { A.emote(e); setMenu(null); }}>{e}</button>
                 ))}
               </div>
             )}
@@ -164,7 +206,7 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
               className={`hc deal${ok ? ' ok' : ''}${dim ? ' no' : ''}`}
               disabled={!ok}
               aria-label={cardName(c)}
-              onClick={() => send({ t: 'action', action: { type: 'karte', karte: c } })}
+              onClick={() => A.act({ type: 'karte', karte: c })}
             >
               <CardImg id={c} />
             </button>
@@ -182,6 +224,18 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
         </div>
       )}
       {sheet === 'punkte' && <Punkteblock table={table} onClose={() => setSheet(null)} />}
+      {sheet === 'regeln' && (
+        <div className="overlay" onClick={() => setSheet(null)}>
+          <div className="sheet pop" role="dialog" aria-label="Regeln" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <p className="t2">Regeln</p>
+              <button className="pick sm" onClick={() => setSheet(null)}>Schließen</button>
+            </div>
+            <RegelnListe />
+          </div>
+        </div>
+      )}
+      {coach}
       {error && (
         <p className="err" style={{ position: 'absolute', left: 20, bottom: 'calc(var(--card-w) * 1.786 * .58 + 16px)', zIndex: 9 }}>{error}</p>
       )}
@@ -215,6 +269,7 @@ function seatTags(g: PlayerView, seat: Seat): { text: string; cls: string }[] {
 }
 
 function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
+  const A = useActions();
   const question =
     g.phase === 'rufen'
       ? g.legal.some((a) => a.type === 'rufen')
@@ -246,7 +301,7 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
             key={i}
             className={`opt${a.type === 'weiter' || a.type === 'rufen' ? ' main' : ''}`}
             title={actionHint(a) ?? undefined}
-            onClick={() => send({ t: 'action', action: a })}
+            onClick={() => A.act(a)}
           >
             <span className="hd">{actionLabel(a, g)}</span>
           </button>
@@ -258,6 +313,7 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
 
 /** Abheben oder Klopfen, danach die vier verdeckten Stapel. */
 function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTurn: boolean }) {
+  const A = useActions();
   const name = (s: Seat) => (s === g.seat ? 'Du' : seatName(table.seats[s]));
   if (g.phase === 'abheben') {
     if (!myTurn) {
@@ -275,8 +331,8 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
           <p className="mu" style={{ marginTop: 6 }}>Klopfst du, sucht sich jeder einen der vier Stapel aus, die Vorhand zuerst.</p>
         </div>
         <div className="panel gl pop" role="group" aria-label="Abheben">
-          <button className="opt main" onClick={() => send({ t: 'action', action: { type: 'abheben' } })}><span className="hd">Abheben</span></button>
-          <button className="opt" style={{ gridColumn: '1 / -1', textAlign: 'center' }} onClick={() => send({ t: 'action', action: { type: 'klopfen' } })}><span className="hd">Klopfen</span></button>
+          <button className="opt main" onClick={() => A.act({ type: 'abheben' })}><span className="hd">Abheben</span></button>
+          <button className="opt" style={{ gridColumn: '1 / -1', textAlign: 'center' }} onClick={() => A.act({ type: 'klopfen' })}><span className="hd">Klopfen</span></button>
         </div>
       </>
     );
@@ -297,7 +353,7 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
             style={{ ['--i' as string]: i }}
             disabled={!picking || by !== null}
             aria-label={by === null ? `Stapel ${i + 1}` : `Stapel ${i + 1}, ${name(by)}`}
-            onClick={() => send({ t: 'action', action: { type: 'stapel', stapel: i } })}
+            onClick={() => A.act({ type: 'stapel', stapel: i })}
           >
             <span className="back" aria-hidden="true" />
             <span className="ca stpl">{by === null ? `Stapel ${i + 1}` : name(by)}</span>
@@ -351,6 +407,7 @@ function signed(n: number): string {
 }
 
 function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
+  const A = useActions();
   const r = g.result!;
   const me = g.seat;
   const ready = table.ready.includes(me);
@@ -444,8 +501,8 @@ function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
         <p className="ca mu" style={{ textAlign: 'center' }}>
           {waitingText(table, me)}
         </p>
-        <button className="b bp bw" disabled={ready} onClick={() => send({ t: 'next' })}>
-          {ready ? 'Warte auf die anderen' : `Bereit für Spiel ${table.gameNumber + 2}`}
+        <button className="b bp bw" disabled={ready} onClick={() => A.next()}>
+          {table.code === TUTORIAL_CODE ? 'Tutorial beenden' : ready ? 'Warte auf die anderen' : `Bereit für Spiel ${table.gameNumber + 2}`}
         </button>
       </section>
     </div>
