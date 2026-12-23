@@ -19,6 +19,9 @@ export function chooseBotAction(view: PlayerView, level: BotLevel, seed = 0): Ac
   const legal = view.legal;
   if (legal.length === 0) throw new Error('Bot ist nicht am Zug');
   const rng = createRng((seed ^ Math.imul(view.log.length + 1, 2654435761)) >>> 0);
+  // Klopfen ist Geschmackssache: ab und zu klopft ein Bot, den Stapel wählt er blind.
+  if (view.phase === 'abheben') return rng() < 0.2 ? { type: 'klopfen' } : { type: 'abheben' };
+  if (view.phase === 'stapel') return legal[Math.floor(rng() * legal.length)]!;
   if (level === 'leicht') {
     if (view.phase === 'rufen') return legal.find((a) => a.type === 'rufen') ?? legal[0]!;
     if (view.phase === 'ansage') return { type: 'weiter' };

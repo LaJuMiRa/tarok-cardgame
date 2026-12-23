@@ -8,6 +8,8 @@ export type PremiumKind = 'absolut' | 'pagat' | 'valat';
 
 /** Phasen eines Spiels. */
 export type Phase =
+  | 'abheben' // der Spieler vor dem Geber hebt ab oder klopft
+  | 'stapel' // nach dem Klopfen: jeder sucht sich einen verdeckten Stapel aus, Vorhand zuerst
   | 'rufen' // Vorhand ruft oder sagt ein Solo an
   | 'ansage' // Ansagerunde: Prämien, Kontra, Überbieten
   | 'spiel' // 10 Stiche
@@ -15,6 +17,9 @@ export type Phase =
   | 'neugeben'; // zusammengeworfen, derselbe Geber gibt neu
 
 export type Action =
+  | { type: 'abheben' }
+  | { type: 'klopfen' }
+  | { type: 'stapel'; stapel: number }
   | { type: 'rufen' }
   | { type: 'solo'; spiel: 'farbler' | 'schwarzer' }
   | { type: 'praemie'; praemie: PremiumKind }
@@ -74,6 +79,14 @@ export interface GameState {
   tricks: CompletedTrick[];
   log: LogEntry[];
   redealReason: string | null;
+  /** hebt ab oder klopft: der Spieler vor dem Geber */
+  abheber: Seat;
+  /** wer geklopft hat */
+  klopfer: Seat | null;
+  /** die vier gegebenen Stapel, bis sie verteilt sind (nur der Server kennt sie) */
+  stapel: CardId[][] | null;
+  /** wer welchen Stapel genommen hat */
+  stapelBy: (Seat | null)[];
 }
 
 export const NEXT = (s: Seat, n = 1): Seat => (((s + n) % 4) as Seat);
@@ -125,24 +138,21 @@ function needsRedeal(hands: CardId[][], rules: RuleOptions): string | null {
 
 export function newGame(opts: NewGameOptions): GameState {
   const rules = opts.rules ?? DEFAULT_RULES;
-  const hands = (opts.hands ?? deal(opts.dealer, opts.seed)).map((h) => sortHand(h));
   const vorhand = NEXT(opts.dealer);
-  const called = calledTarockFor(hands[vorhand]!);
-  const redealReason = needsRedeal(hands, rules);
-  return {
+  const g: GameState = {
     rules,
     dealer: opts.dealer,
     vorhand,
     multiplier: opts.multiplier ?? 1,
-    initialHands: hands.map((h) => [...h]),
-    hands,
-    phase: redealReason ? 'neugeben' : 'rufen',
-    turn: vorhand,
+    initialHands: [[], [], [], []],
+    hands: [[], [], [], []],
+    phase: 'abheben',
+    turn: NEXT(opts.dealer, 3),
     contract: 'normal',
     declarer: vorhand,
-    called,
-    partner: called ? (hands.findIndex((h) => h.includes(called)) as Seat) : null,
-    forcedSolo: called === null,
+    called: null,
+    partner: null,
+    forcedSolo: false,
     partnerRevealed: false,
     announcements: [],
     kontra: {},
@@ -150,8 +160,36 @@ export function newGame(opts: NewGameOptions): GameState {
     currentTrick: [],
     tricks: [],
     log: [],
-    redealReason,
+    redealReason: null,
+    abheber: NEXT(opts.dealer, 3),
+    klopfer: null,
+    stapel: null,
+    stapelBy: [null, null, null, null],
   };
+  // Feste Hände (Tests, Tutorial) oder Klopfen ausgeschaltet: gleich aufnehmen.
+  if (opts.hands) {
+    takeUp(g, opts.hands);
+  } else if (rules.klopfen) {
+    g.stapel = deal(opts.dealer, opts.seed);
+  } else {
+    takeUp(g, deal(opts.dealer, opts.seed));
+  }
+  return g;
+}
+
+/** Die Karten sind verteilt: Rufen beginnt (oder es wird zusammengeworfen). */
+function takeUp(g: GameState, dealt: CardId[][]): void {
+  const hands = dealt.map((h) => sortHand(h));
+  const called = calledTarockFor(hands[g.vorhand]!);
+  g.redealReason = needsRedeal(hands, g.rules);
+  g.hands = hands;
+  g.initialHands = hands.map((h) => [...h]);
+  g.called = called;
+  g.partner = called ? (hands.findIndex((h) => h.includes(called)) as Seat) : null;
+  g.forcedSolo = called === null;
+  g.phase = g.redealReason ? 'neugeben' : 'rufen';
+  g.turn = g.vorhand;
+  g.stapel = null;
 }
 
 /** Die spielende Partei: Rufer und Gerufener, im Solo nur der Solist. */
@@ -186,6 +224,12 @@ export function legalActions(g: GameState, seat: Seat): Action[] {
   if (g.turn !== seat) return [];
   const hand = g.hands[seat]!;
   const suitCount = hand.filter((c) => !isTarock(c)).length;
+
+  if (g.phase === 'abheben') return [{ type: 'abheben' }, { type: 'klopfen' }];
+
+  if (g.phase === 'stapel') {
+    return g.stapelBy.flatMap((by, i) => (by === null ? [{ type: 'stapel' as const, stapel: i }] : []));
+  }
 
   if (g.phase === 'rufen') {
     const out: Action[] = [];
@@ -255,6 +299,34 @@ export function applyAction(prev: GameState, seat: Seat, action: Action): GameSt
   g.log.push(entry);
 
   switch (action.type) {
+    case 'abheben':
+      takeUp(g, g.stapel!);
+      break;
+
+    case 'klopfen':
+      g.klopfer = seat;
+      g.phase = 'stapel';
+      g.turn = g.vorhand;
+      break;
+
+    case 'stapel': {
+      g.stapelBy[action.stapel] = seat;
+      const dealt: CardId[][] = [[], [], [], []];
+      g.hands[seat] = sortHand(g.stapel![action.stapel]!);
+      const next = NEXT(seat);
+      const free = g.stapelBy.flatMap((by, i) => (by === null ? [i] : []));
+      if (free.length === 1) {
+        // Der letzte Stapel bleibt dem letzten Spieler.
+        g.stapelBy[free[0]!] = next;
+        g.hands[next] = sortHand(g.stapel![free[0]!]!);
+        g.stapelBy.forEach((by, i) => (dealt[by!] = g.stapel![i]!));
+        takeUp(g, dealt);
+      } else {
+        g.turn = next;
+      }
+      break;
+    }
+
     case 'rufen':
       entry.called = g.called ?? undefined;
       g.contract = 'normal';

@@ -26,6 +26,9 @@ function view(p: { seat: Seat; declarer: Seat; partner: Seat | null; hand: strin
     result: null,
     initialHands: null,
     redealReason: null,
+    abheber: 0,
+    klopfer: null,
+    stapelBy: [null, null, null, null],
   };
 }
 

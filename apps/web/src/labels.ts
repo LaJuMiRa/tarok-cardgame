@@ -18,6 +18,12 @@ export function calledName(id: CardId): string {
 /** Was ein Spieler bei einer Ansage sagt, für die Sprechblase. */
 export function sayText(a: Action, level?: number, called?: CardId, dagegen?: boolean): string {
   switch (a.type) {
+    case 'abheben':
+      return 'Ich heb ab';
+    case 'klopfen':
+      return 'Klopf, klopf!';
+    case 'stapel':
+      return '';
     case 'rufen':
       return called ? `Ich rufe den ${cardName(called)}` : 'Ich rufe';
     case 'solo':
@@ -48,6 +54,12 @@ export function premiumName(id: string): string {
 /** Beschriftung einer Aktion aus Sicht des Spielers. */
 export function actionLabel(a: Action, v: PlayerView): string {
   switch (a.type) {
+    case 'abheben':
+      return 'Abheben';
+    case 'klopfen':
+      return 'Klopfen';
+    case 'stapel':
+      return `Stapel ${a.stapel + 1}`;
     case 'rufen':
       return v.called ? `Den ${calledName(v.called)} rufen` : 'Rufen';
     case 'solo':
@@ -70,6 +82,8 @@ export function actionLabel(a: Action, v: PlayerView): string {
 
 export function actionHint(a: Action): string | null {
   switch (a.type) {
+    case 'klopfen':
+      return 'Statt abzuheben: jeder sucht sich einen der vier verdeckten Stapel aus, die Vorhand zuerst';
     case 'rufen':
       return 'Wer ihn hat, spielt geheim mit dir';
     case 'solo':

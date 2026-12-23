@@ -33,6 +33,11 @@ export interface PlayerView {
   result: GameResult | null;
   initialHands: CardId[][] | null;
   redealReason: string | null;
+  /** hebt ab oder klopft */
+  abheber: Seat;
+  klopfer: Seat | null;
+  /** nach dem Klopfen: wer welchen der vier Stapel genommen hat */
+  stapelBy: (Seat | null)[];
 }
 
 export function viewFor(g: GameState, seat: Seat): PlayerView {
@@ -40,7 +45,7 @@ export function viewFor(g: GameState, seat: Seat): PlayerView {
   const knowsPartner = over || g.partnerRevealed || seat === g.partner || g.contract !== 'normal';
   const partner = g.contract === 'normal' && knowsPartner ? g.partner : null;
   // Jeder kennt die eigene Partei: wer den gerufenen Tarock hält, weiß es.
-  const myParty: Party | null = g.phase === 'rufen' || g.phase === 'neugeben' ? null : partyOf(g, seat);
+  const myParty: Party | null = g.phase === 'rufen' || g.phase === 'neugeben' || g.phase === 'abheben' || g.phase === 'stapel' ? null : partyOf(g, seat);
   return {
     seat,
     phase: g.phase,
@@ -64,5 +69,8 @@ export function viewFor(g: GameState, seat: Seat): PlayerView {
     result: over ? scoreGame(g) : null,
     initialHands: over ? g.initialHands : null,
     redealReason: g.redealReason,
+    abheber: g.abheber,
+    klopfer: g.klopfer,
+    stapelBy: g.stapelBy,
   };
 }

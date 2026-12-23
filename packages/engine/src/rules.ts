@@ -22,6 +22,8 @@ export interface RuleOptions {
   absolutVerfehltVerliertSpiel: boolean;
   /** Ein einzelnes Trullstück zählt beim Zusammenwerfen nicht als Tarock (es wird neu gegeben). */
   trullstueckZaehltNicht: boolean;
+  /** Der Spieler vor dem Geber darf statt abzuheben klopfen: dann sucht sich jeder einen Stapel aus. */
+  klopfen: boolean;
 }
 
 export const DEFAULT_RULES: RuleOptions = {
@@ -34,6 +36,7 @@ export const DEFAULT_RULES: RuleOptions = {
   soloUeberbietenAlle: true,
   absolutVerfehltVerliertSpiel: false,
   trullstueckZaehltNicht: true,
+  klopfen: true,
 };
 
 export function withRules(partial?: Partial<RuleOptions>): RuleOptions {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction, calledTarockFor, chooseBotAction, DECK, GameState, legalActions, newGame, newMatch, nextGame,
-  pointsOf, scoreGame, Seat, viewFor,
+  pointsOf, scoreGame, Seat, viewFor, DEFAULT_RULES,
 } from '../src/index.js';
 
 function playOut(g: GameState, level: 'leicht' | 'mittel' | 'stark', seed: number): GameState {
@@ -14,6 +14,54 @@ function playOut(g: GameState, level: 'leicht' | 'mittel' | 'stark', seed: numbe
   }
   return g;
 }
+
+/** Der Spieler vor dem Geber hebt ab, die Karten werden aufgenommen. */
+function abgehoben(g: GameState): GameState {
+  return g.phase === 'abheben' ? applyAction(g, g.abheber, { type: 'abheben' }) : g;
+}
+
+describe('Abheben und Klopfen', () => {
+  it('vor dem Abheben sieht niemand Karten, abheben gibt die Hände wie gegeben', () => {
+    const g = newGame({ dealer: 0, seed: 42 });
+    expect(g.phase).toBe('abheben');
+    expect(g.turn).toBe(3);
+    expect(legalActions(g, 3)).toEqual([{ type: 'abheben' }, { type: 'klopfen' }]);
+    expect(viewFor(g, 1).hand).toEqual([]);
+    expect(viewFor(g, 3).hand).toEqual([]);
+    const a = applyAction(g, 3, { type: 'abheben' });
+    expect(a.phase).toBe('rufen');
+    expect(a.turn).toBe(1);
+    expect(a.hands.every((h) => h.length === 10)).toBe(true);
+  });
+
+  it('nach dem Klopfen wählt die Vorhand zuerst, der letzte Stapel bleibt dem Letzten', () => {
+    let g = newGame({ dealer: 0, seed: 42 });
+    const stapel = g.stapel!.map((h) => [...h].sort());
+    g = applyAction(g, 3, { type: 'klopfen' });
+    expect(g.phase).toBe('stapel');
+    expect(g.turn).toBe(1);
+    expect(legalActions(g, 1)).toHaveLength(4);
+    g = applyAction(g, 1, { type: 'stapel', stapel: 2 });
+    expect(viewFor(g, 1).hand).toHaveLength(10);
+    expect(viewFor(g, 2).hand).toEqual([]);
+    expect(viewFor(g, 2).stapelBy).toEqual([null, null, 1, null]);
+    expect(() => applyAction(g, 2, { type: 'stapel', stapel: 2 })).toThrow();
+    g = applyAction(g, 2, { type: 'stapel', stapel: 0 });
+    g = applyAction(g, 3, { type: 'stapel', stapel: 3 });
+    // Der Geber bekommt den übrigen Stapel ohne Wahl.
+    expect(g.stapelBy).toEqual([2, 0, 1, 3]);
+    expect(g.phase === 'rufen' || g.phase === 'neugeben').toBe(true);
+    expect([...g.hands[1]!].sort()).toEqual(stapel[2]);
+    expect([...g.hands[0]!].sort()).toEqual(stapel[1]);
+    expect(g.initialHands).toEqual(g.hands);
+    expect(g.klopfer).toBe(3);
+  });
+
+  it('ohne Klopfen-Regel werden die Karten gleich aufgenommen', () => {
+    const g = newGame({ dealer: 0, seed: 42, rules: { ...DEFAULT_RULES, klopfen: false } });
+    expect(g.phase).toBe('rufen');
+  });
+});
 
 describe('Rufen', () => {
   it('ruft den XX, sonst den nächstniedrigeren', () => {
@@ -33,7 +81,7 @@ describe('Rufen', () => {
 
 describe('Ansagerunde', () => {
   it('endet nach vier Weiter; Gegner-Prämie bringt Kontra mit', () => {
-    let g = newGame({ dealer: 0, seed: 42 });
+    let g = abgehoben(newGame({ dealer: 0, seed: 42 }));
     expect(g.phase).toBe('rufen');
     g = applyAction(g, 1, { type: 'rufen' });
     const gegner = ([0, 1, 2, 3] as Seat[]).find((s) => s !== g.declarer && s !== g.partner)!;
@@ -47,7 +95,7 @@ describe('Ansagerunde', () => {
   });
 
   it('verbietet Kontra auf das eigene Spiel', () => {
-    let g = newGame({ dealer: 0, seed: 7 });
+    let g = abgehoben(newGame({ dealer: 0, seed: 7 }));
     g = applyAction(g, 1, { type: 'rufen' });
     expect(legalActions(g, 1).some((a) => a.type === 'kontra')).toBe(false);
   });
@@ -155,7 +203,7 @@ describe('Simulation', () => {
   });
 
   it('versteckt fremde Karten und den Gerufenen', () => {
-    let g = newGame({ dealer: 0, seed: 5 });
+    let g = abgehoben(newGame({ dealer: 0, seed: 5 }));
     g = applyAction(g, 1, { type: 'rufen' });
     const outsider = ([0, 2, 3] as Seat[]).find((s) => s !== g.partner)!;
     const v = viewFor(g, outsider);

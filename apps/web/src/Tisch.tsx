@@ -51,10 +51,14 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
 
       <div className="tinfo">
         <div className="hd" style={{ lineHeight: '22px' }}>
-          {g.phase === 'spiel' || g.phase === 'ende' ? `Stich ${trickNo} von 10` : g.phase === 'rufen' ? 'Rufen' : 'Ansagen'}
+          {g.phase === 'spiel' || g.phase === 'ende'
+            ? `Stich ${trickNo} von 10`
+            : g.phase === 'abheben' ? 'Abheben' : g.phase === 'stapel' ? 'Stapel wählen' : g.phase === 'rufen' ? 'Rufen' : 'Ansagen'}
         </div>
         <div className="ca mu">
-          {g.phase === 'rufen' ? `${seatName(table.seats[g.vorhand])} ist Vorhand` : contractLine(g, table)}
+          {g.phase === 'abheben' || g.phase === 'stapel'
+            ? `${seatName(table.seats[g.dealer])} gibt`
+            : g.phase === 'rufen' ? `${seatName(table.seats[g.vorhand])} ist Vorhand` : contractLine(g, table)}
           {g.multiplier > 1 && ', Doppelrunde'}
         </div>
       </div>
@@ -134,6 +138,7 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
         </div>
       )}
 
+      {(g.phase === 'abheben' || g.phase === 'stapel') && <DealPanel g={g} table={table} myTurn={myTurn} />}
       {(g.phase === 'rufen' || g.phase === 'ansage') && myTurn && <AnnouncePanel g={g} table={table} />}
       {(g.phase === 'rufen' || g.phase === 'ansage') && !myTurn && (
         <div className="question">
@@ -191,7 +196,8 @@ function contractLine(g: PlayerView, table: TableView): string {
 
 function seatTags(g: PlayerView, seat: Seat): { text: string; cls: string }[] {
   const tags: { text: string; cls: string }[] = [];
-  if (g.phase !== 'rufen') {
+  if (g.phase === 'stapel' && g.klopfer === seat) tags.push({ text: 'hat geklopft', cls: 'info' });
+  if (g.phase === 'ansage' || g.phase === 'spiel' || g.phase === 'ende') {
     const c = g.called ? cardName(g.called) : '';
     if (seat === g.declarer) tags.push({ text: g.contract === 'normal' ? `ruft ${c}` : contractName(g.contract), cls: 'info' });
     if (g.partner === seat) tags.push({ text: `hat den ${c}`, cls: 'info' });
@@ -212,7 +218,7 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
       : 'Deine Ansage';
   const call = g.log.find((l) => l.action.type === 'rufen' || l.action.type === 'solo');
   const sorted = useMemo(() => {
-    const order = { weiter: 0, rufen: 0, solo: 1, praemie: 2, kontra: 3, karte: 4 } as const;
+    const order = { abheben: 0, klopfen: 1, stapel: 0, weiter: 0, rufen: 0, solo: 1, praemie: 2, kontra: 3, karte: 4 } as const;
     return [...g.legal].sort((a, b) => order[a.type] - order[b.type]);
   }, [g.legal]);
   return (
@@ -245,9 +251,61 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
   );
 }
 
+/** Abheben oder Klopfen, danach die vier verdeckten Stapel. */
+function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTurn: boolean }) {
+  const name = (s: Seat) => (s === g.seat ? 'Du' : seatName(table.seats[s]));
+  if (g.phase === 'abheben') {
+    if (!myTurn) {
+      return (
+        <div className="question">
+          <p className="t2">{name(g.dealer)} {g.dealer === g.seat ? 'hast' : 'hat'} gemischt</p>
+          <p className="mu" style={{ marginTop: 6 }}>{name(g.abheber)} hebt ab oder klopft</p>
+        </div>
+      );
+    }
+    return (
+      <>
+        <div className="question">
+          <p className="t2">Du hebst ab</p>
+          <p className="mu" style={{ marginTop: 6 }}>Klopfst du, sucht sich jeder einen der vier Stapel aus, die Vorhand zuerst.</p>
+        </div>
+        <div className="panel gl pop" role="group" aria-label="Abheben">
+          <button className="opt main" onClick={() => send({ t: 'action', action: { type: 'abheben' } })}><span className="hd">Abheben</span></button>
+          <button className="opt" style={{ gridColumn: '1 / -1', textAlign: 'center' }} onClick={() => send({ t: 'action', action: { type: 'klopfen' } })}><span className="hd">Klopfen</span></button>
+        </div>
+      </>
+    );
+  }
+  const picking = myTurn && g.legal.some((a) => a.type === 'stapel');
+  const klopfer = g.klopfer ?? g.abheber;
+  return (
+    <>
+      <div className="question stapelq">
+        <p className="t2">{picking ? 'Such dir einen Stapel aus' : `${name(g.turn)} ${g.turn === g.seat ? 'suchst' : 'sucht'} sich einen Stapel aus`}</p>
+        <p className="mu" style={{ marginTop: 6 }}>{name(klopfer)} {klopfer === g.seat ? 'hast' : 'hat'} geklopft.</p>
+      </div>
+      <div className="stapel" role="group" aria-label="Stapel">
+        {g.stapelBy.map((by, i) => (
+          <button
+            key={i}
+            className={`stp${by !== null ? ' taken' : ''}${picking && by === null ? ' ok' : ''}`}
+            style={{ ['--i' as string]: i }}
+            disabled={!picking || by !== null}
+            aria-label={by === null ? `Stapel ${i + 1}` : `Stapel ${i + 1}, ${name(by)}`}
+            onClick={() => send({ t: 'action', action: { type: 'stapel', stapel: i } })}
+          >
+            <span className="back" aria-hidden="true" />
+            <span className="ca stpl">{by === null ? `Stapel ${i + 1}` : name(by)}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function LastAnnouncements({ g, table, skipCall }: { g: PlayerView; table: TableView; skipCall?: boolean }) {
   const recent = g.log
-    .filter((l) => l.action.type !== 'karte' && l.action.type !== 'weiter')
+    .filter((l) => l.action.type !== 'karte' && l.action.type !== 'weiter' && l.action.type !== 'abheben' && l.action.type !== 'stapel')
     .filter((l) => !skipCall || (l.action.type !== 'rufen' && l.action.type !== 'solo'))
     .slice(-4);
   if (!recent.length) return null;
@@ -264,6 +322,9 @@ function LastAnnouncements({ g, table, skipCall }: { g: PlayerView; table: Table
 
 function logText(a: Action, level?: number, called?: CardId): string {
   switch (a.type) {
+    case 'abheben': return 'hebt ab';
+    case 'klopfen': return 'hat geklopft';
+    case 'stapel': return `nimmt Stapel ${a.stapel + 1}`;
     case 'rufen': return called ? `ruft den ${calledName(called)}` : 'ruft';
     case 'solo': return a.spiel === 'farbler' ? 'Farbler' : 'Schwarzer';
     case 'praemie': return a.praemie === 'absolut' ? 'Absolut' : a.praemie === 'pagat' ? 'Pagat ultimo' : 'Valat';
@@ -511,12 +572,15 @@ function useCallBanner(g: PlayerView | null, table: TableView): { title: string;
 
 /** Letzte Ansage eines Spielers als Sprechblase, solange die Ansagen laufen und kurz danach. */
 function saying(g: PlayerView, seat: Seat): { text: string; key: string; strong: boolean } | null {
-  const announcing = g.phase === 'rufen' || g.phase === 'ansage';
+  const announcing = g.phase === 'rufen' || g.phase === 'ansage' || g.phase === 'abheben' || g.phase === 'stapel';
   const justStarted = g.phase === 'spiel' && g.tricks.length === 0 && g.currentTrick.length === 0;
   if (!announcing && !justStarted) return null;
   for (let i = g.log.length - 1; i >= 0; i--) {
     const l = g.log[i]!;
-    if (l.seat !== seat || l.action.type === 'karte') continue;
+    if (l.seat !== seat || l.action.type === 'karte' || l.action.type === 'stapel') continue;
+    // Abheben ist nur kurz eine Sprechblase wert, solange noch niemand angesagt hat
+    if (l.action.type === 'abheben' && g.phase !== 'rufen') return null;
+    if (l.action.type === 'klopfen' && g.phase !== 'stapel' && g.phase !== 'rufen') return null;
     if (justStarted && l.action.type === 'weiter') return null;
     const dagegen = l.action.type === 'praemie' && g.announcements.some((a) => a.by === seat && a.party === 'gegner' && a.kind === (l.action as { praemie: string }).praemie);
     return { text: sayText(l.action, l.level, l.called, dagegen), key: `${i}`, strong: l.action.type !== 'weiter' };

@@ -4,6 +4,7 @@ import { send } from './net';
 import { Avatar } from './ui';
 
 const RULE_TOGGLES: { key: keyof RuleOptions; label: string }[] = [
+  { key: 'klopfen', label: 'Klopfen statt Abheben erlaubt' },
   { key: 'doppelrunde', label: 'Doppelrunde nach Mondfang' },
   { key: 'soloUeberbietenAlle', label: 'Jeder darf mit einem Solo überbieten' },
   { key: 'absolutVerfehltVerliertSpiel', label: 'Verfehltes Absolut verliert auch das Spiel' },
