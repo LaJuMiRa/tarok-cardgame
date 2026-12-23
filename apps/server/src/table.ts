@@ -231,15 +231,17 @@ export class Table {
           this.match = nextGame(this.match);
           this.afterChange();
         }
-      }, this.botDelayMs * 2);
+      }, this.botDelayMs * 4.5);
       return;
     }
     if (g.phase === 'ende') return; // Bots sind immer bereit, es wartet auf die Menschen
     const seat = g.turn;
     const info = this.seats[seat]!;
     if (info.kind !== 'bot') return;
-    // Nach einem vollen Stich länger warten, damit man ihn sieht und er eingesammelt wird
-    const delay = g.currentTrick.length === 0 && g.tricks.length > 0 ? this.botDelayMs * 2.2 : this.botDelayMs;
+    // Nach einem vollen Stich länger warten, damit man ihn sieht und er eingesammelt wird.
+    // Vor der ersten Ansage ebenso: da werden bei allen noch die Karten ausgeteilt.
+    const frisch = g.phase === 'rufen' && g.log.every((l) => l.action.type === 'abheben' || l.action.type === 'klopfen' || l.action.type === 'stapel');
+    const delay = this.botDelayMs * (frisch ? 3.2 : g.currentTrick.length === 0 && g.tricks.length > 0 ? 2.2 : 1);
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
       if (!this.match || this.match.game !== g) return this.scheduleBot();

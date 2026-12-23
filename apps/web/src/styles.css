@@ -169,9 +169,17 @@ h1, h2, h3, p { margin: 0; }
 .hc.ok:focus-visible { transform: translateY(-18px); }
 @media (hover: hover) and (pointer: fine) { .hc.ok:hover { transform: translateY(-18px); } }
 .hc:active.ok { transform: translateY(-12px) scale(.98); }
-/* Austeilen: Karten kommen nacheinander von oben */
-.hc.deal { animation: deal 420ms cubic-bezier(.2, .8, .25, 1) backwards; animation-delay: calc(var(--i) * 55ms); }
-@keyframes deal { from { transform: translateY(-55vh) rotate(-6deg) scale(.7); opacity: 0; } 40% { opacity: 1; } }
+/* Austeilen (Bewegung in austeilen.ts): Stoß und Pakete über dem Tisch, eigene Karten mit Rückseite */
+.geben { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.paket { position: absolute; aspect-ratio: 360 / 643; translate: -50% -50%; will-change: transform; }
+.paket i, .stoss i { position: absolute; inset: 0; border-radius: 6px; background: var(--card-back) center / 100% 100% no-repeat; box-shadow: 0 0 0 1px rgba(17, 17, 17, .22); }
+.paket i:nth-child(1) { transform: rotate(-2.5deg); } .paket i:nth-child(2) { transform: rotate(1.5deg); }
+.stoss { position: relative; flex: none; width: calc(min(var(--trick-h), 100dvh - 210px) * .56); aspect-ratio: 360 / 643; margin-bottom: 4px; animation: fade 200ms ease; }
+.stoss i:nth-child(1) { transform: translateY(0); } .stoss i:nth-child(2) { transform: translateY(-3px); } .stoss i:nth-child(3) { transform: translateY(-6px); } .stoss i:nth-child(4) { transform: translateY(-9px); }
+.hc { position: relative; }
+.hb { position: absolute; inset: 0; border-radius: 6px; background: var(--card-back) center / 100% 100% no-repeat; box-shadow: 0 1px 2px rgba(17, 17, 17, .18); }
+.dealing .hb, .dealing .pc { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.dealing .hc { will-change: transform; }
 .hc.no .pc { filter: brightness(.82) saturate(.6); }
 
 .panel { border-radius: 20px; padding: 10px; }
@@ -202,7 +210,7 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 @media (orientation: portrait) and (max-width: 700px) {
   .rotate { display: flex; position: absolute; inset: 0; z-index: 20; background: var(--paper); align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 32px; }
 }
-@media (prefers-reduced-motion: reduce) { .b:active, .hc.ok:hover { transform: none; } .fly, .hc.deal { animation: none; } .pop, .menu-pane.sub { animation: fade 160ms ease; } .menu, .menu[data-open=true] { transform: none; } .tmenu .gb:active { transform: none; } .fly { transition: opacity 200ms ease; } .trick.collect .fly { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .b:active, .hc.ok:hover { transform: none; } .fly { animation: none; } .pop, .menu-pane.sub { animation: fade 160ms ease; } .menu, .menu[data-open=true] { transform: none; } .tmenu .gb:active { transform: none; } .fly { transition: opacity 200ms ease; } .trick.collect .fly { transform: none; } }
 .tg { appearance: none; flex: none; position: relative; width: 51px; height: 31px; border-radius: 999px; border: 0; background: var(--hls); cursor: pointer; transition: background-color 200ms var(--ease); }
 .tg i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(17, 17, 17, .25); transition: transform 220ms var(--ease); }
 .tg[aria-checked=true] { background: var(--free); }
@@ -241,19 +249,25 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 .stapel { display: flex; gap: clamp(14px, 3vw, 32px); --stp-h: min(var(--trick-h), calc(100dvh - var(--hand-h) - 170px)); }
 .stp { appearance: none; border: 0; padding: 0; background: none; font: inherit; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: default;
   animation: stp-in 380ms var(--ease) both; animation-delay: calc(var(--i) * 70ms); transition: translate 160ms var(--ease), opacity 200ms var(--ease); }
-.stp .back { display: block; width: calc(var(--stp-h) * .56); height: var(--stp-h); border-radius: 6px;
+.stp .back { display: block; transition: transform 420ms var(--ease), opacity 160ms ease 200ms; width: calc(var(--stp-h) * .56); height: var(--stp-h); border-radius: 6px;
   background: var(--card-back) center / 100% 100% no-repeat;
   box-shadow: 0 0 0 1px rgba(17,17,17,.12), 2px 2px 0 #fbfaf6, 3px 3px 0 rgba(17,17,17,.18), 5px 5px 0 #fbfaf6, 6px 6px 0 rgba(17,17,17,.18); }
 .stp.ok { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .stp.ok:hover { translate: 0 -6px; } }
 .stp.ok:active { translate: 0 -3px; }
 .stp.ok:focus-visible .back { box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 #fbfaf6, 3px 3px 0 rgba(17,17,17,.18), 5px 5px 0 #fbfaf6, 6px 6px 0 rgba(17,17,17,.18); }
-.stp.taken .back { opacity: .3; }
+/* Genommen: der Stapel wandert zum Spieler. Den eigenen teilt austeilen.ts in die Hand aus */
+.stp.taken .back { opacity: 0; }
+.stp.zu0 .back { transition: none; }
+.stp.zu1 .back { transform: translate(34vw, -6vh) rotate(70deg) scale(.45); }
+.stp.zu2 .back { transform: translateY(-36vh) rotate(10deg) scale(.45); }
+.stp.zu3 .back { transform: translate(-34vw, -6vh) rotate(-70deg) scale(.45); }
 .stp:focus-visible { outline: 2px solid var(--c3); outline-offset: 4px; border-radius: 8px; }
 .stpl { color: var(--mut); }
 .stp.taken .stpl { color: var(--ink); font-weight: 600; }
-@keyframes stp-in { from { opacity: 0; translate: 0 18px; } }
-@media (prefers-reduced-motion: reduce) { .stp { animation: none; transition: none; } }
+/* Alle vier kommen aus dem einen Stoß in der Mitte */
+@keyframes stp-in { from { translate: calc((1.5 - var(--i)) * (100% + clamp(14px, 3vw, 32px))) 0; } }
+@media (prefers-reduced-motion: reduce) { .stp { animation: fade 200ms ease; transition: none; } .stp .back { transition: opacity 160ms ease; } .stp.taken .back { transform: none; } }
 
 /* Profil */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
@@ -290,10 +304,10 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 .tbl-filz{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22240%22%20height%3D%22240%22%3E%3Cfilter%20id%3D%22n%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.85%22%20numOctaves%3D%223%22%20seed%3D%222%22%20stitchTiles%3D%22stitch%22/%3E%3CfeColorMatrix%20values%3D%220%200%200%200%200.05%20%200%200%200%200%200.2%20%200%200%200%200%200.1%20%200%200%200%200.9%20-0.35%22/%3E%3C/filter%3E%3Crect%20width%3D%22240%22%20height%3D%22240%22%20filter%3D%22url%28%23n%29%22/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 42%,#2b8053 0%,#1f6b43 55%,#175536 100%);background-color:#1f6b43}
 .table.tbl-holz, .table.tbl-filz { --tbl-text: #fff; }
 .table.tbl-holz > .opp .hd, .table.tbl-filz > .opp .hd, .table.tbl-holz > .tinfo .hd, .table.tbl-filz > .tinfo .hd,
-.table.tbl-holz > .question .t2, .table.tbl-filz > .question .t2, .table.tbl-holz > .question .hd, .table.tbl-filz > .question .hd, .table.tbl-holz > .stapelq .t2, .table.tbl-filz > .stapelq .t2,
+.table.tbl-holz .mid > .question .t2, .table.tbl-filz .mid > .question .t2, .table.tbl-holz .mid > .question .hd, .table.tbl-filz .mid > .question .hd, .table.tbl-holz .mid > .stapelq .t2, .table.tbl-filz .mid > .stapelq .t2,
 .table.tbl-holz .stpl, .table.tbl-filz .stpl { color: #fff; }
 .table.tbl-holz > .opp .ca.mu, .table.tbl-filz > .opp .ca.mu, .table.tbl-holz > .tinfo .ca.mu, .table.tbl-filz > .tinfo .ca.mu,
-.table.tbl-holz > .question .mu, .table.tbl-filz > .question .mu, .table.tbl-holz > .question .ca, .table.tbl-filz > .question .ca { color: rgba(255,255,255,.9); }
+.table.tbl-holz .mid > .question .mu, .table.tbl-filz .mid > .question .mu, .table.tbl-holz .mid > .question .ca, .table.tbl-filz .mid > .question .ca { color: rgba(255,255,255,.9); }
 .table.tbl-holz .av.turn, .table.tbl-filz .av.turn { box-shadow: 0 0 0 2px transparent, 0 0 0 4px #fff; }
 .flpick { gap: 8px; }
 .flsw { width: 18px; height: 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(17,17,17,.15); background-size: cover; }

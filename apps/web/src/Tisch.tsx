@@ -3,6 +3,7 @@ import { Action, cardName, CardId, PlayedCard, PlayerView, Seat } from '@tarok/e
 import { EMOTES, TableView } from '../../server/src/protocol';
 import { actionHint, actionLabel, calledName, contractName, KONTRA_NAMES, premiumName, sayText } from './labels';
 import { useActions } from './actions';
+import { useAusteilen } from './austeilen';
 import type { Emote } from './net';
 import { addFriend, FLAECHEN, TUTORIAL_CODE, recordGame, saveSettings, useFriends, useSettings } from './profile';
 import { RegelnListe } from './Regeln';
@@ -28,6 +29,9 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
   const trickView = useTrickDisplay(g);
   const banner = useCallBanner(g, table);
   const handRef = useFlip(g?.hand ?? []);
+  const tischRef = useRef<HTMLDivElement>(null);
+  const gebenRef = useRef<HTMLDivElement>(null);
+  const dealing = useAusteilen(g, tischRef, gebenRef);
   // Tastenkürzel am Computer: 1 bis 0 spielt die Karte an dieser Stelle, Enter bestätigt,
   // S öffnet die Sprüche, P den Punkteblock, Esc schließt.
   const keyState = useRef({ g, A: null as null | ReturnType<typeof useActions> });
@@ -84,7 +88,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
   const tricksBy = (s: Seat) => g.tricks.filter((t) => t.winner === s).length;
 
   return (
-    <div className={`table tbl-${settings.flaeche}${g.hand.length === 0 ? ' nohand' : ''}`}>
+    <div className={`table tbl-${settings.flaeche}${g.hand.length === 0 ? ' nohand' : ''}`} ref={tischRef}>
       <div className="rotate">
         <p className="t2">Bitte quer halten</p>
         <p className="mu">Am Tisch spielt man im Querformat.</p>
@@ -191,8 +195,9 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
       </div>
 
       {(g.phase === 'abheben' || g.phase === 'stapel') && <DealPanel g={g} table={table} myTurn={myTurn} />}
-      {(g.phase === 'rufen' || g.phase === 'ansage') && myTurn && <AnnouncePanel g={g} table={table} />}
-      {(g.phase === 'rufen' || g.phase === 'ansage' || g.phase === 'spiel') && !((g.phase === 'rufen' || g.phase === 'ansage') && myTurn) && (banner || ((g.phase === 'rufen' || g.phase === 'ansage') && !myTurn)) && (
+      <div className="geben" ref={gebenRef} aria-hidden="true" />
+      {!dealing && (g.phase === 'rufen' || g.phase === 'ansage') && myTurn && <AnnouncePanel g={g} table={table} />}
+      {!dealing && (g.phase === 'rufen' || g.phase === 'ansage' || g.phase === 'spiel') && !((g.phase === 'rufen' || g.phase === 'ansage') && myTurn) && (banner || ((g.phase === 'rufen' || g.phase === 'ansage') && !myTurn)) && (
         <div className="mid">
           {banner ? (
             <div className="banner gl pop" role="status">
@@ -211,28 +216,28 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         </div>
       )}
 
-      <div className="hand" role="group" aria-label="Deine Karten" key={`deal-${table.gameNumber}`} ref={handRef}>
-        {g.hand.map((c, i) => {
+      <div className={`hand${dealing ? ' dealing' : ''}`} role="group" aria-label="Deine Karten" key={`deal-${table.gameNumber}`} ref={handRef}>
+        {g.hand.map((c) => {
           const ok = myTurn && playable.has(c);
           const dim = myTurn && g.phase === 'spiel' && !ok;
           return (
             <button
               key={c}
               data-card={c}
-              style={{ ['--i' as string]: i }}
-              className={`hc deal${ok ? ' ok' : ''}${dim ? ' no' : ''}`}
+              className={`hc${ok ? ' ok' : ''}${dim ? ' no' : ''}`}
               disabled={!ok}
               aria-label={cardName(c)}
               onClick={() => A.act({ type: 'karte', karte: c })}
             >
               <CardImg id={c} />
+              {dealing && <span className="hb" />}
             </button>
           );
         })}
       </div>
 
       {g.phase === 'ende' && g.result && <EndSheet g={g} table={table} />}
-      {g.phase === 'neugeben' && (
+      {g.phase === 'neugeben' && !dealing && (
         <div className="overlay">
           <div className="sheet pop">
             <p className="t2">Zusammengeworfen</p>
@@ -331,6 +336,11 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
   );
 }
 
+/** Der gemischte Stoß, von dem danach ausgeteilt wird. */
+function Stoss() {
+  return <div className="stoss" aria-hidden="true"><i /><i /><i /><i /></div>;
+}
+
 /** Abheben oder Klopfen, danach die vier verdeckten Stapel. */
 function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTurn: boolean }) {
   const A = useActions();
@@ -339,6 +349,7 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
     if (!myTurn) {
       return (
         <div className="mid">
+          <Stoss />
           <div className="question">
             <p className="t2">{name(g.dealer)} {g.dealer === g.seat ? 'hast' : 'hat'} gemischt</p>
             <p className="mu">{name(g.abheber)} hebt ab oder klopft</p>
@@ -348,6 +359,7 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
     }
     return (
       <div className="mid">
+        <Stoss />
         <div className="panel gl pop ask" role="group" aria-label="Abheben">
           <div className="askhead">
             <p className="hd">Du hebst ab</p>
@@ -373,13 +385,13 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
         {g.stapelBy.map((by, i) => (
           <button
             key={i}
-            className={`stp${by !== null ? ' taken' : ''}${picking && by === null ? ' ok' : ''}`}
+            className={`stp${by !== null ? ` taken zu${rel(by, g.seat)}` : ''}${picking && by === null ? ' ok' : ''}`}
             style={{ ['--i' as string]: i }}
             disabled={!picking || by !== null}
             aria-label={by === null ? `Stapel ${i + 1}` : `Stapel ${i + 1}, ${name(by)}`}
             onClick={() => A.act({ type: 'stapel', stapel: i })}
           >
-            <span className="back" aria-hidden="true" />
+            <span className="back" data-stapel={i} aria-hidden="true" />
             <span className="ca stpl">{by === null ? `Stapel ${i + 1}` : name(by)}</span>
           </button>
         ))}
