@@ -2,14 +2,26 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientMessage, ServerMessage } from './protocol.js';
+import { ClientMessage, Look, ServerMessage } from './protocol.js';
 import { Table } from './table.js';
 
 interface Client {
   ws: WebSocket;
   playerId: string | null;
   name: string;
+  look?: Look;
+  friendId?: string;
   table: Table | null;
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+/** Nur Farben und ein kleines JPEG durchlassen, alles andere verwerfen. */
+export function cleanLook(l: unknown): Look | undefined {
+  if (!l || typeof l !== 'object') return undefined;
+  const { bg, fg, photo } = l as Record<string, unknown>;
+  if (typeof bg !== 'string' || typeof fg !== 'string' || !HEX.test(bg) || !HEX.test(fg)) return undefined;
+  const okPhoto = typeof photo === 'string' && photo.length <= 60_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo);
+  return okPhoto ? { bg, fg, photo } : { bg, fg };
 }
 
 const MIME: Record<string, string> = {
@@ -103,7 +115,12 @@ export function startServer(opts: ServerOptions): { server: Server; tables: Map<
       if (!name) throw new Error('Bitte einen Namen eingeben');
       c.playerId = /^[a-zA-Z0-9-]{8,64}$/.test(msg.playerId) ? msg.playerId : crypto.randomUUID();
       c.name = name;
-      return send(c, { t: 'welcome', playerId: c.playerId });
+      c.look = cleanLook(msg.look);
+      c.friendId = typeof msg.friendId === 'string' && /^[a-zA-Z0-9-]{8,64}$/.test(msg.friendId) && msg.friendId !== c.playerId ? msg.friendId : undefined;
+      send(c, { t: 'welcome', playerId: c.playerId });
+      // Profil geändert, während man am Tisch sitzt
+      if (c.table && c.table.seatOf(c.playerId) !== null) c.table.join(c.playerId, c.name, c.look, c.friendId);
+      return;
     }
     if (!c.playerId) throw new Error('Erst anmelden');
     const pid = c.playerId;
@@ -113,14 +130,14 @@ export function startServer(opts: ServerOptions): { server: Server; tables: Map<
         const table = new Table(newCode(), pid, { changed: broadcast }, { rules: msg.rules, botDelayMs: opts.botDelayMs });
         tables.set(table.code, table);
         c.table = table;
-        table.join(pid, c.name);
+        table.join(pid, c.name, c.look, c.friendId);
         return;
       }
       case 'join': {
         const table = tables.get(String(msg.code).toUpperCase());
         if (!table) throw new Error('Diesen Tisch gibt es nicht (mehr)');
         c.table = table;
-        table.join(pid, c.name);
+        table.join(pid, c.name, c.look, c.friendId);
         return;
       }
     }
@@ -129,7 +146,7 @@ export function startServer(opts: ServerOptions): { server: Server; tables: Map<
     if (!table) throw new Error('Du bist an keinem Tisch');
     switch (msg.t) {
       case 'sit':
-        return table.sit(pid, c.name, msg.seat);
+        return table.sit(pid, c.name, msg.seat, c.look, c.friendId);
       case 'bot':
         return table.setBot(pid, msg.seat, msg.level);
       case 'rules':
@@ -151,6 +168,7 @@ export function startServer(opts: ServerOptions): { server: Server; tables: Map<
         table.leave(pid);
         c.table = null;
         send(c, { t: 'left' });
+        cleanup(table);
         return;
     }
   }

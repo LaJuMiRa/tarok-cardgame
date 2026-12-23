@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { ServerMessage, TableView } from '../src/protocol.js';
-import { startServer } from '../src/server.js';
+import { cleanLook, startServer } from '../src/server.js';
 
 const PORT = 18787;
 let srv: ReturnType<typeof startServer>;
@@ -11,7 +11,7 @@ beforeAll(() => {
 });
 afterAll(() => srv.close());
 
-function connect(name: string, id: string) {
+function connect(name: string, id: string, friendId?: string) {
   const ws = new WebSocket(`ws://localhost:${PORT}/ws`);
   const tables: TableView[] = [];
   const errors: string[] = [];
@@ -25,7 +25,7 @@ function connect(name: string, id: string) {
     if (m.t === 'error') errors.push(m.message);
   });
   const ready = new Promise<void>((r) => ws.on('open', () => {
-    ws.send(JSON.stringify({ t: 'hello', playerId: id, name }));
+    ws.send(JSON.stringify({ t: 'hello', playerId: id, name, friendId }));
     r();
   }));
   const send = (msg: object) => ws.send(JSON.stringify(msg));
@@ -92,4 +92,33 @@ describe('Server', () => {
     a.ws.close();
     b.ws.close();
   }, 30000);
+});
+
+describe('Geheimnisse', () => {
+  it('verrät weder die playerId des Gastgebers noch die der anderen, nur die Freundes-Kennung', async () => {
+    const a = connect('Laurenz', 'geheim-aaaa-0001', 'freund-aaaa-0001');
+    const b = connect('Mia', 'geheim-bbbb-0002', 'freund-bbbb-0002');
+    await Promise.all([a.ready, b.ready]);
+    a.send({ t: 'create' });
+    const t1 = await a.waitFor((t) => t.seats[0]?.kind === 'mensch');
+    b.send({ t: 'join', code: t1.code });
+    const tb = await b.waitFor((t) => t.mySeat === 1);
+    const raw = JSON.stringify(tb);
+    expect(raw).not.toContain('geheim-aaaa-0001');
+    expect(tb.isHost).toBe(false);
+    expect((await a.waitFor((t) => t.seats[1]?.kind === 'mensch')).isHost).toBe(true);
+    expect(tb.seats[0]).toMatchObject({ kind: 'mensch', playerId: '', friendId: 'freund-aaaa-0001' });
+    a.ws.close();
+    b.ws.close();
+  });
+});
+
+describe('Profilbild', () => {
+  it('lässt nur Farben und kleine JPEGs durch', () => {
+    expect(cleanLook({ bg: '#3f6ea6', fg: '#ffffff' })).toEqual({ bg: '#3f6ea6', fg: '#ffffff' });
+    expect(cleanLook({ bg: 'red', fg: '#fff' })).toBeUndefined();
+    expect(cleanLook({ bg: '#111111', fg: '#ffffff', photo: 'data:image/jpeg;base64,QUJD' })).toEqual({ bg: '#111111', fg: '#ffffff', photo: 'data:image/jpeg;base64,QUJD' });
+    expect(cleanLook({ bg: '#111111', fg: '#ffffff', photo: 'javascript:alert(1)' })).toEqual({ bg: '#111111', fg: '#ffffff' });
+    expect(cleanLook({ bg: '#111111', fg: '#ffffff', photo: 'data:image/jpeg;base64,' + 'A'.repeat(70000) })).toEqual({ bg: '#111111', fg: '#ffffff' });
+  });
 });

@@ -3,6 +3,7 @@ import { Action, cardName, CardId, PlayedCard, PlayerView, Seat } from '@tarok/e
 import { EMOTES, TableView } from '../../server/src/protocol';
 import { actionHint, actionLabel, calledName, contractName, KONTRA_NAMES, premiumName, sayText } from './labels';
 import { Emote, send } from './net';
+import { addFriend, recordGame, useFriends } from './profile';
 import { Avatar, CardImg, seatName } from './ui';
 
 const POS = ['me', 'right', 'top', 'left'] as const;
@@ -19,6 +20,10 @@ export function Tisch({ table, emotes, error }: { table: TableView; emotes: Emot
   const trickView = useTrickDisplay(g);
   const banner = useCallBanner(g, table);
   const handRef = useFlip(g?.hand ?? []);
+  // Fertige Spiele zählen in die eigene Statistik
+  useEffect(() => {
+    if (g?.phase === 'ende' && g.result) recordGame(table, g);
+  }, [g?.phase, table.gameNumber]);
   // Sprechblasen nach 4 Sekunden ausblenden
   const [, tick] = useState(0);
   useEffect(() => {
@@ -435,6 +440,7 @@ function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
             </tbody>
           </table>
         </div>
+        <NewFriends table={table} me={me} />
         <p className="ca mu" style={{ textAlign: 'center' }}>
           {waitingText(table, me)}
         </p>
@@ -442,6 +448,22 @@ function EndSheet({ g, table }: { g: PlayerView; table: TableView }) {
           {ready ? 'Warte auf die anderen' : `Bereit für Spiel ${table.gameNumber + 2}`}
         </button>
       </section>
+    </div>
+  );
+}
+
+/** Mitspieler, die man sich noch nicht als Freund gemerkt hat */
+function NewFriends({ table, me }: { table: TableView; me: Seat }) {
+  const friends = useFriends();
+  const others = table.seats.flatMap((s, i) =>
+    s.kind === 'mensch' && i !== me && s.friendId && !friends.some((f) => f.id === s.friendId) ? [s] : [],
+  );
+  if (!others.length) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+      {others.map((s) => (
+        <button key={s.friendId} className="pick sm" onClick={() => addFriend(s)}>{s.name} als Freund merken</button>
+      ))}
     </div>
   );
 }

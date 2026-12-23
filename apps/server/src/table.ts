@@ -2,7 +2,7 @@ import {
   Action, applyAction, BotLevel, chooseBotAction, IllegalActionError, MatchState, newMatch, nextGame,
   RuleOptions, Seat, viewFor, withRules,
 } from '@tarok/engine';
-import { SeatInfo, TableView } from './protocol.js';
+import { Look, SeatInfo, TableView } from './protocol.js';
 
 const BOT_NAMES: Record<BotLevel, string[]> = {
   leicht: ['Franzi', 'Poldi', 'Resi', 'Hansi'],
@@ -40,29 +40,31 @@ export class Table {
   }
 
   /** Setzt einen Menschen auf einen freien Platz (oder wechselt vor dem Start den Platz). */
-  sit(playerId: string, name: string, seat: Seat): void {
+  sit(playerId: string, name: string, seat: Seat, look?: Look, friendId?: string): void {
     const target = this.seats[seat]!;
     const current = this.seatOf(playerId);
     if (current === seat) return;
     if (target.kind !== 'frei') throw new Error('Platz ist besetzt');
     if (this.match && current !== null) throw new Error('Während der Partie kann man den Platz nicht wechseln');
     if (current !== null) this.seats[current] = { kind: 'frei' };
-    this.seats[seat] = { kind: 'mensch', playerId, name, connected: true };
+    this.seats[seat] = { kind: 'mensch', playerId, name, connected: true, look, friendId };
     this.changed();
   }
 
   /** Mensch betritt den Tisch: alter Platz wird wieder verbunden, sonst erster freier Platz. */
-  join(playerId: string, name: string): void {
+  join(playerId: string, name: string, look?: Look, friendId?: string): void {
     const s = this.seatOf(playerId);
     if (s !== null) {
       const info = this.seats[s] as Extract<SeatInfo, { kind: 'mensch' }>;
       info.connected = true;
       info.name = name;
+      info.look = look;
+      info.friendId = friendId;
       this.changed();
       return;
     }
     const free = this.seats.findIndex((x) => x.kind === 'frei');
-    if (free >= 0 && !this.match) this.sit(playerId, name, free as Seat);
+    if (free >= 0 && !this.match) this.sit(playerId, name, free as Seat, look, friendId);
     else this.changed();
   }
 
@@ -136,7 +138,7 @@ export class Table {
     const m = this.match;
     return {
       code: this.code,
-      hostId: this.hostId,
+      isHost: playerId === this.hostId,
       rules: this.rules,
       seats: this.seats.map((s) => (s.kind === 'mensch' ? { ...s, playerId: s.playerId === playerId ? s.playerId : '' } : s)),
       mySeat,

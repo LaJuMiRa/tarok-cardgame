@@ -1,8 +1,15 @@
 import type { Action, BotLevel, PlayerView, RuleOptions, Seat } from '@tarok/engine';
 
+/** Aussehen des Avatars: Farbe und optional ein kleines Foto (JPEG als data:-URL). */
+export interface Look {
+  bg: string;
+  fg: string;
+  photo?: string;
+}
+
 /** Nachrichten vom Browser an den Server */
 export type ClientMessage =
-  | { t: 'hello'; playerId: string; name: string }
+  | { t: 'hello'; playerId: string; name: string; look?: Look; friendId?: string }
   | { t: 'create'; rules?: Partial<RuleOptions> }
   | { t: 'join'; code: string }
   | { t: 'sit'; seat: Seat }
@@ -15,13 +22,23 @@ export type ClientMessage =
   | { t: 'leave' };
 
 export type SeatInfo =
-  | { kind: 'mensch'; playerId: string; name: string; connected: boolean }
+  | {
+      kind: 'mensch';
+      /** geheim: nur der eigene Sitz bekommt ihn zu sehen, bei allen anderen leer */
+      playerId: string;
+      name: string;
+      connected: boolean;
+      look?: Look;
+      /** öffentliche Kennung für die Freundesliste, unabhängig von der playerId */
+      friendId?: string;
+    }
   | { kind: 'bot'; level: BotLevel; name: string }
   | { kind: 'frei' };
 
 export interface TableView {
   code: string;
-  hostId: string;
+  /** ob man selbst den Tisch eröffnet hat (die playerId des Gastgebers bleibt geheim) */
+  isHost: boolean;
   rules: RuleOptions;
   seats: SeatInfo[];
   /** eigener Sitz, null = Zuschauer/noch nicht gesetzt */

@@ -4,6 +4,7 @@
   --hl: #e4e3de; --hls: #bdbcb5; --free: #1e7b4f; --res: #8c6a12; --danger: #b3261e;
   --c1t: #dde9e1; --c1i: #1f4d36; --c2t: #f1e5cc; --c2i: #5c4310; --c3: #3f6ea6; --c3t: #d9e3ee; --c3i: #1e3f63;
   --ease: cubic-bezier(.23, 1, .32, 1);
+  --card-back: url(/karten/rueckseite-rot.svg);
   --card-w: min(84px, calc((100vw - 64px) / 10)); --trick-h: min(25vh, 112px);
 }
 * { box-sizing: border-box; }
@@ -55,6 +56,8 @@ h1, h2, h3, p { margin: 0; }
 .av.a2 { background: var(--c2t); color: var(--c2i); }
 .av.a3 { background: var(--c3t); color: var(--c3i); }
 .av.me { background: var(--ink); color: var(--on); }
+.av { overflow: hidden; }
+.avimg { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av.turn { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font: 600 12px/20px inherit; font-family: inherit; white-space: nowrap; }
 .tag.dan { background: #f6dcd9; color: #8a1d16; }
@@ -197,15 +200,31 @@ table.pts th:first-child, table.pts td:first-child { text-align: left; }
 .stapel { position: absolute; left: 50%; top: 44%; translate: -50% -50%; display: flex; gap: clamp(14px, 3vw, 32px); z-index: 4; }
 .stp { appearance: none; border: 0; padding: 0; background: none; font: inherit; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: default;
   animation: stp-in 380ms var(--ease) both; animation-delay: calc(var(--i) * 70ms); transition: translate 160ms var(--ease), opacity 200ms var(--ease); }
-.stp .back { display: block; width: calc(var(--trick-h) * .56); height: var(--trick-h); border-radius: 8px; border: 1px solid var(--hls);
-  background: repeating-linear-gradient(45deg, var(--c2t) 0 6px, var(--surface) 6px 12px);
-  box-shadow: 2px 2px 0 var(--surface), 3px 3px 0 var(--hls), 5px 5px 0 var(--surface), 6px 6px 0 var(--hls); }
+.stp .back { display: block; width: calc(var(--trick-h) * .56); height: var(--trick-h); border-radius: 6px;
+  background: var(--card-back) center / 100% 100% no-repeat;
+  box-shadow: 0 0 0 1px rgba(17,17,17,.12), 2px 2px 0 #fbfaf6, 3px 3px 0 rgba(17,17,17,.18), 5px 5px 0 #fbfaf6, 6px 6px 0 rgba(17,17,17,.18); }
 .stp.ok { cursor: pointer; }
 .stp.ok:hover { translate: 0 -6px; }
-.stp.ok:hover .back { border-color: var(--ink); }
+.stp.ok:hover .back { box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 #fbfaf6, 3px 3px 0 rgba(17,17,17,.18), 5px 5px 0 #fbfaf6, 6px 6px 0 rgba(17,17,17,.18); }
 .stp.taken .back { opacity: .3; }
 .stp:focus-visible { outline: 2px solid var(--c3); outline-offset: 4px; border-radius: 8px; }
 .stpl { color: var(--mut); }
 .stp.taken .stpl { color: var(--ink); font-weight: 600; }
 @keyframes stp-in { from { opacity: 0; translate: 0 18px; } }
 @media (prefers-reduced-motion: reduce) { .stp { animation: none; transition: none; } }
+
+/* Profil */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.avbtn { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 999px; }
+.avbtn:focus-visible { outline: 2px solid var(--c3); outline-offset: 2px; }
+.av.xl { width: 96px; height: 96px; font-size: 34px; font-weight: 600; }
+.av.lg { width: 44px; height: 44px; font-size: 16px; }
+.backb { appearance: none; border: 0; background: none; font: inherit; color: var(--ink); display: inline-flex; align-items: center; gap: 4px; padding: 8px 0; cursor: pointer; font-weight: 600; }
+.pf-head { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { padding: 14px 16px; }
+.tile .v { font-size: 26px; line-height: 32px; font-weight: 700; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.sw { appearance: none; width: 36px; height: 36px; border-radius: 999px; border: 0; cursor: pointer; padding: 0; position: relative; }
+.sw input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.sw:focus-visible, .sw:focus-within { outline: 2px solid var(--c3); outline-offset: 3px; }

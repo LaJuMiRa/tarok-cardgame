@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { ClientMessage, ServerMessage, TableView } from '../../server/src/protocol';
 import type { Seat } from '@tarok/engine';
+import { friendId, getProfile } from './profile';
 
 export interface Emote {
   seat: Seat;
@@ -17,11 +18,6 @@ export interface NetState {
 }
 
 const ID_KEY = 'tarok.playerId';
-const NAME_KEY = 'tarok.name';
-
-export function storedName(): string {
-  return localStorage.getItem(NAME_KEY) ?? '';
-}
 
 function playerId(): string {
   let id = localStorage.getItem(ID_KEY);
@@ -51,7 +47,7 @@ function open() {
   ws.onopen = () => {
     retry = 0;
     set({ connected: true });
-    raw({ t: 'hello', playerId: playerId(), name });
+    raw({ t: 'hello', playerId: playerId(), name, look: getProfile().look, friendId: friendId() });
   };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data) as ServerMessage;
@@ -93,14 +89,13 @@ function raw(msg: ClientMessage) {
   ws?.send(JSON.stringify(msg));
 }
 
-/** Anmelden mit Namen (Gast); öffnet die Verbindung beim ersten Mal. */
-export function login(newName: string, joinCode?: string) {
-  name = newName.trim();
-  localStorage.setItem(NAME_KEY, name);
+/** Anmelden mit dem Profil am Gerät; öffnet die Verbindung beim ersten Mal. */
+export function login(joinCode?: string) {
+  name = getProfile().name;
   if (joinCode) pendingJoin = joinCode;
   if (!ws) open();
   else if (state.welcomed) {
-    raw({ t: 'hello', playerId: playerId(), name });
+    raw({ t: 'hello', playerId: playerId(), name, look: getProfile().look, friendId: friendId() });
   }
 }
 

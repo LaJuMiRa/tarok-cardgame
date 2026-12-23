@@ -1,6 +1,7 @@
 import type { BotLevel, RuleOptions, Seat } from '@tarok/engine';
 import type { TableView } from '../../server/src/protocol';
 import { send } from './net';
+import { addFriend, useFriends } from './profile';
 import { Avatar } from './ui';
 
 const RULE_TOGGLES: { key: keyof RuleOptions; label: string }[] = [
@@ -12,9 +13,10 @@ const RULE_TOGGLES: { key: keyof RuleOptions; label: string }[] = [
 ];
 
 export function Lobby({ table, error }: { table: TableView; error: string | null }) {
+  const friends = useFriends();
   const mySeat = table.mySeat;
   const me = mySeat !== null ? table.seats[mySeat] : null;
-  const isHost = me?.kind === 'mensch' && me.playerId === table.hostId;
+  const isHost = table.isHost;
   const link = `${location.origin}/t/${table.code}`;
   const full = table.seats.every((s) => s.kind !== 'frei');
 
@@ -45,6 +47,8 @@ export function Lobby({ table, error }: { table: TableView; error: string | null
       <section className="card">
         {table.seats.map((s, i) => {
           const seat = i as Seat;
+          const other = s.kind === 'mensch' && seat !== mySeat && !!s.friendId;
+          const friend = other && !!s.friendId && friends.some((f) => f.id === s.friendId);
           return (
             <div className="row" key={i}>
               <Avatar info={s} seat={seat} me={seat === mySeat} />
@@ -64,6 +68,11 @@ export function Lobby({ table, error }: { table: TableView; error: string | null
                   ))}
                 </div>
               )}
+              {other && (friend ? (
+                <span className="tag info">Freund</span>
+              ) : (
+                <button className="pick sm" onClick={() => addFriend(s)}>Als Freund merken</button>
+              ))}
               {s.kind === 'frei' && !isHost && (
                 <button className="pick" onClick={() => send({ t: 'sit', seat })}>Hierher</button>
               )}
