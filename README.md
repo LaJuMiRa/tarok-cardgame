@@ -1,46 +1,110 @@
+<div align="center">
+
+<img src="apps/web/public/karten/t21.svg" alt="Tarock XXI, der Mond" width="104">&nbsp;
+<img src="apps/web/public/karten/sk.svg" alt="Sküs" width="104">&nbsp;
+<img src="apps/web/public/karten/t1.svg" alt="Tarock I, der Pagat" width="104">
+
 # Tarok
 
-Österreichisches Tarock in der Variante **Zwanzigerrufen** als Web-App: privater Tisch per Link,
-freie Plätze mit Bots füllen, live mit Freunden spielen. Lizenz: GPL-3.0.
+**Zwanzigerrufen im Browser, live mit Freunden oder gegen Bots.**
 
-## Aufbau
+[![Lizenz: GPL-3.0](https://img.shields.io/badge/Lizenz-GPL--3.0-b3261e)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](tsconfig.base.json)
+[![React 19](https://img.shields.io/badge/React-19-111111?logo=react)](apps/web)
 
-| Ordner | Inhalt |
+### [Jetzt spielen: tarok.laurenz-rauscher.at](https://tarok.laurenz-rauscher.at)
+
+</div>
+
+![Der Spieltisch auf grünem Filz: drei Karten liegen im ersten Stich, unten die eigene Hand](docs/bilder/spieltisch.webp)
+
+Zwanzigerrufen ist eine österreichische Tarockvariante für vier Personen. Zwei spielen gegen zwei, aber wer
+mit wem spielt, weiß anfangs nur die Person, die den gerufenen Tarock auf der Hand hat.
+
+Tarok bringt diese Runde ins Netz. Eine Person eröffnet einen Tisch und schickt den Link an die anderen, freie Plätze
+übernehmen Bots. Es braucht keine Installation und kein Konto, und gespielt wird nur um Punkte.
+
+## Was das Spiel kann
+
+- **Private Tische:** Mitspielen per Link oder fünfstelligem Code, live und ohne Anmeldung.
+- **Bots in drei Stärken:** Leicht spielt zufällig, Mittel spielt mit dem Partner zusammen, Stark zählt zusätzlich die Karten mit.
+- **Das ganze Spiel:** Rufspiel, Farbler und Schwarzer, dazu Prämien, Kontra von Fleck bis Resupre und die Abrechnung für alle vier.
+- **Hausregeln:** Jede Runde spielt ein bisschen anders, deshalb lassen sich strittige Regeln pro Tisch einstellen.
+- **Tutorial:** Eine geführte Übungsrunde erklärt das Spiel Schritt für Schritt.
+- **Handy und Computer:** Der Tisch ist fürs Querformat gebaut, wahlweise in Weiß, Holz oder grünem Filz.
+- **Ohne Konto:** Statistik und Freundesliste liegen nur im eigenen Browser.
+
+| Rufen und ansagen | Abrechnung nach jedem Spiel |
+| :---: | :---: |
+| ![Rufen: Die Vorhand wählt zwischen dem Ruf des XX, Farbler und Schwarzem](docs/bilder/rufen.webp) | ![Abrechnung: Tabelle mit allen Posten für alle vier Spieler](docs/bilder/abrechnung.webp) |
+
+## Die Karten
+
+Alle Karten sind eigene, vereinfachte Zeichnungen im Stil des traditionellen Industrie-und-Glück-Blatts.
+
+<p align="center">
+<img src="apps/web/public/karten/t20.svg" alt="Tarock XX" width="92">
+<img src="apps/web/public/karten/t17.svg" alt="Tarock XVII" width="92">
+<img src="apps/web/public/karten/t14.svg" alt="Tarock XIV" width="92">
+<img src="apps/web/public/karten/t8.svg" alt="Tarock VIII" width="92">
+<img src="apps/web/public/karten/herz-K.svg" alt="Herz-König" width="92">
+<img src="apps/web/public/karten/karo-D.svg" alt="Karo-Dame" width="92">
+<img src="apps/web/public/karten/pik-R.svg" alt="Pik-Reiter" width="92">
+<img src="apps/web/public/karten/kreuz-B.svg" alt="Kreuz-Bube" width="92">
+</p>
+
+## So wird gespielt
+
+Gespielt wird mit 40 Karten, alle bekommen zehn. Die Vorhand, also die Person nach dem Geber, ruft den XX. Wer ihn hat,
+spielt geheim mit ihr gegen die anderen zwei. Mit 45 von 88 Punkten ist das Spiel gewonnen.
+
+<details>
+<summary><b>Spiele, Prämien und Kontra im Überblick</b></summary>
+
+<br>
+
+| Spiel | Wert | Beschreibung |
+| --- | :---: | --- |
+| Normalspiel | 1 | Zwei gegen zwei. Hat die Vorhand den XX selbst, ruft sie den XIX, dann XVIII bis XVI. |
+| Farbler | 4 | Allein gegen drei, Tarock ist kein Trumpf. |
+| Schwarzer | 4 | Allein gegen drei, Tarock ist Trumpf. |
+
+| Prämie | Bedingung |
 | --- | --- |
-| `packages/engine` | Spielregeln ohne Abhängigkeiten: Karten, Geben, Rufen, Ansagerunde, Stiche, Abrechnung, Bots |
-| `apps/server` | Node-Server mit WebSockets. Er allein kennt alle Karten, prüft jeden Zug und lässt die Bots spielen |
-| `apps/cloudflare` | Derselbe Server für den Online-Betrieb bei Cloudflare: jeder Tisch ist ein eigenes Durable Object in der EU |
-| `apps/web` | React-Client (Vite), am Handy zum Startbildschirm hinzufügbar, Spieltisch im Querformat |
+| Pagat ultimo | Den letzten Stich mit dem Pagat machen |
+| Absolut | Mindestens 56 Punkte erreichen |
+| Valat | Alle zehn Stiche machen |
+| Trull | Sküs, Mond und Pagat auf der Hand |
+| Vier Könige | Alle vier Könige auf der Hand |
+| Mondfang | Den Mond mit dem Sküs fangen |
 
-## Entwickeln
+Kontra geht in vier Stufen: Fleck (×2), Retour (×4), Supre (×8) und Resupre (×16). Im Solo ist bei Retour Schluss.
 
-Voraussetzung: Node ab 22.19 und pnpm 10.
+</details>
 
-```sh
-pnpm install
-pnpm dev        # Server auf :8787 und Web auf http://localhost:5173
-pnpm test       # Regel- und Servertests
-pnpm start      # Web bauen, Server liefert alles auf http://localhost:8787 aus
+## Unter der Haube
+
+```mermaid
+flowchart LR
+    W["<b>apps/web</b><br/>React-App im Browser"] <-->|WebSocket| S["<b>Spielserver</b><br/>apps/cloudflare oder apps/server"]
+    S --> E["<b>packages/engine</b><br/>Regeln, Abrechnung, Bots"]
 ```
 
-## Online stellen
+Der Server entscheidet, was gespielt werden darf. Er kennt als Einziger alle Karten, prüft jeden Zug und führt die Bots.
+Der Browser bekommt nur, was die Person am jeweiligen Platz sehen darf.
 
-Die Seite liegt bei Vercel, der Spielserver bei Cloudflare, beides im Gratis-Plan. Beide bauen bei jedem Push auf `main` neu.
+Beim Betrieb ist jeder Tisch ein eigenes Durable Object bei Cloudflare in der EU. Sitzt niemand mehr am Tisch, wird er
+nach etwa 30 Minuten gelöscht. Alles ist in TypeScript geschrieben, und die Regeln stecken in einem eigenen Paket ohne
+Laufzeitabhängigkeiten. Automatische Tests lassen die Bots Hunderte ganze Spiele gegeneinander spielen und prüfen, ob sie regelkonform ablaufen.
 
-- **Cloudflare:** Repository als Worker importieren, Name `tarok-server`, Root directory `apps/cloudflare`,
-  Deploy command `npx wrangler deploy`. Ergibt eine Adresse wie `https://tarok-server.NAME.workers.dev`.
-- **Vercel:** Repository als neues Projekt importieren, die Einstellungen kommen aus `vercel.json`. Umgebungsvariable
-  `VITE_SPIELSERVER` auf die Cloudflare-Adresse setzen. Web Analytics und Speed Insights aus lassen, die
-  Datenschutzerklärung schließt Analyse-Tools aus.
+| Bereich | Technik |
+| --- | --- |
+| [Web-App](apps/web) | React, Vite |
+| [Spielserver](apps/cloudflare) | Cloudflare Workers, Durable Objects, WebSockets, alternativ [Node.js](apps/server) |
+| [Regeln und Bots](packages/engine) | TypeScript, Vitest |
 
-Den Cloudflare-Server am eigenen Rechner ausprobieren: `pnpm --filter @tarok/cloudflare start`, dazu `pnpm --filter @tarok/web dev`.
+Wer den Code selbst starten möchte, findet alles Nötige unter [Entwickeln und online stellen](docs/entwicklung.md).
 
-## Regeln
+## Lizenz
 
-Standard sind die Regeln der Runde (Stand 16.12.2026): 40 Karten, Vorhand ruft den XX (sonst XIX bis XVI),
-jeder darf mit Farbler oder Schwarzem überbieten, Prämien Absolut, Pagat ultimo, Valat, Trull, Vier Könige,
-Mondfang mit Doppelrunde, Kontra-Stufen Fleck, Retour, Supre, Resupre. Abweichende Hausregeln stellt man
-pro Tisch ein (`packages/engine/src/rules.ts`).
-
-Die Kartenbilder in `apps/web/public/karten` sind eigene, vereinfachte Zeichnungen im Stil des
-Industrie-und-Glück-Blatts.
+Der Code steht unter der [GNU General Public License v3.0](LICENSE).
