@@ -66,4 +66,4 @@ export type ServerMessage =
 export const PING = 'ping';
 export const PONG = 'pong';
 
-export const EMOTES = ['Servus!', 'Guat gspüt!', 'Hoppala', 'Na geh!', 'Weiter geht’s', 'Pfiat eich'];
+export const EMOTES = ['Hallo!', 'Gut gespielt!', 'Hoppla!', 'Ach komm!', 'Weiter geht es!', 'Auf Wiedersehen!'];
