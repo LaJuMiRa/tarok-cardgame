@@ -9,6 +9,13 @@ import { RegelnPage } from './Regeln';
 import { Tutorial } from './Tutorial';
 import { LookAvatar } from './ui';
 
+/** iPhone oder iPad im Safari-Browser, nicht vom Home-Bildschirm gestartet */
+function iosBrowser(): boolean {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches;
+  return ios && !standalone;
+}
+
 function codeFromUrl(): string | null {
   const m = location.pathname.match(/^\/t\/([A-Za-z0-9]{4,8})$/);
   return m ? m[1]!.toUpperCase() : null;
@@ -21,6 +28,7 @@ export function App() {
   const [name, setName] = useState(profile.name);
   const [code, setCode] = useState(codeFromUrl() ?? '');
   const [busy, setBusy] = useState(false);
+  const [tipp, setTipp] = useState(() => iosBrowser() && localStorage.getItem('tarok.homeTipp') !== 'weg');
   const urlCode = codeFromUrl();
 
   // Mit gespeichertem Namen direkt über den Link beitreten
@@ -117,6 +125,14 @@ export function App() {
               Regeln
             </button>
           </nav>
+        )}
+        {tipp && (
+          <div className="st-tipp ca">
+            <span>Tipp: Über Teilen und „Zum Home-Bildschirm“ spielst du ohne Tableiste.</span>
+            <button className="st-tx" aria-label="Tipp ausblenden" onClick={() => { localStorage.setItem('tarok.homeTipp', 'weg'); setTipp(false); }}>
+              <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
         )}
       </div>
     </main>

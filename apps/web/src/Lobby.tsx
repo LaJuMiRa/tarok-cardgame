@@ -50,24 +50,14 @@ export function Lobby({ table, error }: { table: TableView; error: string | null
           const other = s.kind === 'mensch' && seat !== mySeat && !!s.friendId;
           const friend = other && !!s.friendId && friends.some((f) => f.id === s.friendId);
           return (
-            <div className="row" key={i}>
+            <div className="row lrow" key={i}>
               <Avatar info={s} seat={seat} me={seat === mySeat} />
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="hd">{s.kind === 'frei' ? 'Freier Platz' : s.name}{seat === mySeat ? ' (du)' : ''}</div>
                 <div className="ca mu">
                   {s.kind === 'bot' ? `Bot, ${s.level}` : s.kind === 'mensch' ? (s.connected ? 'da' : 'nicht verbunden') : 'wartet auf jemanden'}
                 </div>
               </div>
-              {isHost && s.kind !== 'mensch' && (
-                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }} role="group" aria-label="Bot-Stärke">
-                  <span className="ca mu" style={{ marginRight: 2 }}>Bot</span>
-                  {(['leicht', 'mittel', 'stark'] as BotLevel[]).map((l) => (
-                    <button key={l} className="pick sm" aria-pressed={s.kind === 'bot' && s.level === l} onClick={() => setBot(seat, s.kind === 'bot' && s.level === l ? null : l)}>
-                      {l[0]!.toUpperCase() + l.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              )}
               {other && (friend ? (
                 <span className="tag info">Freund</span>
               ) : (
@@ -75,6 +65,16 @@ export function Lobby({ table, error }: { table: TableView; error: string | null
               ))}
               {s.kind === 'frei' && !isHost && (
                 <button className="pick" onClick={() => send({ t: 'sit', seat })}>Hierher</button>
+              )}
+              {isHost && s.kind !== 'mensch' && (
+                <div className="botpick" role="group" aria-label="Bot-Stärke">
+                  <span className="ca mu">{s.kind === 'bot' ? 'Stärke' : 'Bot'}</span>
+                  {(['leicht', 'mittel', 'stark'] as BotLevel[]).map((l) => (
+                    <button key={l} className="pick sm" aria-pressed={s.kind === 'bot' && s.level === l} onClick={() => setBot(seat, s.kind === 'bot' && s.level === l ? null : l)}>
+                      {l[0]!.toUpperCase() + l.slice(1)}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           );

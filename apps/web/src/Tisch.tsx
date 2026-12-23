@@ -80,7 +80,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
   const tricksBy = (s: Seat) => g.tricks.filter((t) => t.winner === s).length;
 
   return (
-    <div className={`table tbl-${settings.flaeche}`}>
+    <div className={`table tbl-${settings.flaeche}${g.hand.length === 0 ? ' nohand' : ''}`}>
       <div className="rotate">
         <p className="t2">Bitte quer halten</p>
         <p className="mu">Am Tisch spielt man im Querformat.</p>
@@ -95,7 +95,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         <div className="ca mu">
           {g.phase === 'abheben' || g.phase === 'stapel'
             ? `${seatName(table.seats[g.dealer])} gibt`
-            : g.phase === 'rufen' ? `${seatName(table.seats[g.vorhand])} ist Vorhand` : contractLine(g, table)}
+            : g.phase === 'rufen' ? (g.vorhand === me ? 'Du bist Vorhand' : `${seatName(table.seats[g.vorhand])} ist Vorhand`) : contractLine(g, table)}
           {g.multiplier > 1 && ', Doppelrunde'}
         </div>
       </div>
@@ -105,15 +105,25 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
           <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" /></svg>
         </button>
         {menu && (
-          <div className="gl pop menu" role="menu">
+          <div className="gl menu" role="menu" key={menu}>
             {menu === 'main' ? (
               <>
-                <button role="menuitem" className="mi" onClick={() => setMenu('emote')}>Spruch schicken</button>
-                <button role="menuitem" className="mi" onClick={() => { setSheet('punkte'); setMenu(null); }}>Punkteblock</button>
-                <button role="menuitem" className="mi" onClick={() => { setSheet('regeln'); setMenu(null); }}>Regeln</button>
-                <button role="menuitem" className="mi" onClick={() => setMenu('flaeche')}>Tischfläche</button>
-                <div style={{ height: 1, background: 'var(--hl)', margin: '4px 8px' }} />
-                <button role="menuitem" className="mi" style={{ color: 'var(--danger)' }} onClick={() => A.leave()}>Tisch verlassen</button>
+                <button role="menuitem" className="mi" onClick={() => setMenu('emote')}>
+                  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>Spruch schicken
+                </button>
+                <button role="menuitem" className="mi" onClick={() => { setSheet('punkte'); setMenu(null); }}>
+                  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 10v10" /></svg>Punkteblock
+                </button>
+                <button role="menuitem" className="mi" onClick={() => { setSheet('regeln'); setMenu(null); }}>
+                  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM8 7h7" /></svg>Regeln
+                </button>
+                <button role="menuitem" className="mi" onClick={() => setMenu('flaeche')}>
+                  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3" /></svg>Tischfläche
+                </button>
+                <div className="sep" />
+                <button role="menuitem" className="mi" style={{ color: 'var(--danger)' }} onClick={() => A.leave()}>
+                  <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--danger)' }}><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" /></svg>Tisch verlassen
+                </button>
               </>
             ) : menu === 'flaeche' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6 }}>
@@ -175,22 +185,24 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         ))}
       </div>
 
-      {banner && !((g.phase === 'rufen' || g.phase === 'ansage') && myTurn) && (
-        <div className="banner gl pop" role="status">
-          {banner.card && <CardImg id={banner.card} className="mini" />}
-          <div>
-            <p className="t2">{banner.title}</p>
-            <p className="mu">{banner.sub}</p>
-          </div>
-        </div>
-      )}
-
       {(g.phase === 'abheben' || g.phase === 'stapel') && <DealPanel g={g} table={table} myTurn={myTurn} />}
       {(g.phase === 'rufen' || g.phase === 'ansage') && myTurn && <AnnouncePanel g={g} table={table} />}
-      {(g.phase === 'rufen' || g.phase === 'ansage') && !myTurn && (
-        <div className="question">
-          <p className="ca mu">{seatName(table.seats[g.turn])} ist dran</p>
-          <LastAnnouncements g={g} table={table} />
+      {(g.phase === 'rufen' || g.phase === 'ansage' || g.phase === 'spiel') && !((g.phase === 'rufen' || g.phase === 'ansage') && myTurn) && (banner || ((g.phase === 'rufen' || g.phase === 'ansage') && !myTurn)) && (
+        <div className="mid">
+          {banner ? (
+            <div className="banner gl pop" role="status">
+              {banner.card && <CardImg id={banner.card} className="mini" />}
+              <div>
+                <p className="t2">{banner.title}</p>
+                <p className="mu">{banner.sub}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="question">
+              <p className="hd">{seatName(table.seats[g.turn])} ist dran</p>
+              <LastAnnouncements g={g} table={table} />
+            </div>
+          )}
         </div>
       )}
 
@@ -283,32 +295,34 @@ function AnnouncePanel({ g, table }: { g: PlayerView; table: TableView }) {
     return [...g.legal].sort((a, b) => order[a.type] - order[b.type]);
   }, [g.legal]);
   return (
-    <>
-      <div className="question">
-        <p className="t2">{question}</p>
-        {call && g.phase === 'ansage' && (
-          <p className="hd" style={{ marginTop: 6 }}>
-            {call.seat === g.seat ? 'Du' : seatName(table.seats[call.seat])}
-            {call.action.type === 'rufen' && call.called
-              ? ` ${call.seat === g.seat ? 'rufst' : 'ruft'} den ${calledName(call.called)}${g.hand.includes(call.called) ? ', und du hast ihn' : ''}`
-              : ` ${call.seat === g.seat ? 'spielst' : 'spielt'} ${call.action.type === 'solo' && call.action.spiel === 'farbler' ? 'einen Farbler' : 'einen Schwarzen'}`}
-          </p>
-        )}
-        <LastAnnouncements g={g} table={table} skipCall />
+    <div className="mid">
+      <div className="panel gl pop ask" role="group" aria-label="Ansage">
+        <div className="askhead">
+          <p className="hd">{question}</p>
+          {call && g.phase === 'ansage' && (
+            <p className="ca">
+              {call.seat === g.seat ? 'Du' : seatName(table.seats[call.seat])}
+              {call.action.type === 'rufen' && call.called
+                ? ` ${call.seat === g.seat ? 'rufst' : 'ruft'} den ${calledName(call.called)}${g.hand.includes(call.called) ? ', und du hast ihn' : ''}`
+                : ` ${call.seat === g.seat ? 'spielst' : 'spielt'} ${call.action.type === 'solo' && call.action.spiel === 'farbler' ? 'einen Farbler' : 'einen Schwarzen'}`}
+            </p>
+          )}
+          <LastAnnouncements g={g} table={table} skipCall inline />
+        </div>
+        <div className="opts">
+          {sorted.map((a: Action, i) => (
+            <button
+              key={i}
+              className={`opt${a.type === 'weiter' || a.type === 'rufen' ? ' main' : ''}${a.type === 'weiter' ? ' wide' : ''}`}
+              title={actionHint(a) ?? undefined}
+              onClick={() => A.act(a)}
+            >
+              <span className="hd">{actionLabel(a, g)}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="panel gl pop" role="group" aria-label="Ansage">
-        {sorted.map((a: Action, i) => (
-          <button
-            key={i}
-            className={`opt${a.type === 'weiter' || a.type === 'rufen' ? ' main' : ''}`}
-            title={actionHint(a) ?? undefined}
-            onClick={() => A.act(a)}
-          >
-            <span className="hd">{actionLabel(a, g)}</span>
-          </button>
-        ))}
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -319,32 +333,36 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
   if (g.phase === 'abheben') {
     if (!myTurn) {
       return (
-        <div className="question">
-          <p className="t2">{name(g.dealer)} {g.dealer === g.seat ? 'hast' : 'hat'} gemischt</p>
-          <p className="mu" style={{ marginTop: 6 }}>{name(g.abheber)} hebt ab oder klopft</p>
+        <div className="mid">
+          <div className="question">
+            <p className="t2">{name(g.dealer)} {g.dealer === g.seat ? 'hast' : 'hat'} gemischt</p>
+            <p className="mu">{name(g.abheber)} hebt ab oder klopft</p>
+          </div>
         </div>
       );
     }
     return (
-      <>
-        <div className="question">
-          <p className="t2">Du hebst ab</p>
-          <p className="mu" style={{ marginTop: 6 }}>Klopfst du, sucht sich jeder einen der vier Stapel aus, die Vorhand zuerst.</p>
+      <div className="mid">
+        <div className="panel gl pop ask" role="group" aria-label="Abheben">
+          <div className="askhead">
+            <p className="hd">Du hebst ab</p>
+            <p className="ca mu">Klopfst du, sucht sich jeder einen der vier Stapel aus.</p>
+          </div>
+          <div className="opts two">
+            <button className="opt main" onClick={() => A.act({ type: 'abheben' })}><span className="hd">Abheben</span></button>
+            <button className="opt main alt" onClick={() => A.act({ type: 'klopfen' })}><span className="hd">Klopfen</span></button>
+          </div>
         </div>
-        <div className="panel gl pop" role="group" aria-label="Abheben">
-          <button className="opt main" onClick={() => A.act({ type: 'abheben' })}><span className="hd">Abheben</span></button>
-          <button className="opt" style={{ gridColumn: '1 / -1', textAlign: 'center' }} onClick={() => A.act({ type: 'klopfen' })}><span className="hd">Klopfen</span></button>
-        </div>
-      </>
+      </div>
     );
   }
   const picking = myTurn && g.legal.some((a) => a.type === 'stapel');
   const klopfer = g.klopfer ?? g.abheber;
   return (
-    <>
+    <div className="mid">
       <div className="question stapelq">
-        <p className="t2">{picking ? 'Such dir einen Stapel aus' : `${name(g.turn)} ${g.turn === g.seat ? 'suchst' : 'sucht'} sich einen Stapel aus`}</p>
-        <p className="mu" style={{ marginTop: 6 }}>{name(klopfer)} {klopfer === g.seat ? 'hast' : 'hat'} geklopft.</p>
+        <p className="hd">{picking ? 'Such dir einen Stapel aus' : `${name(g.turn)} ${g.turn === g.seat ? 'suchst' : 'sucht'} sich einen Stapel aus`}</p>
+        <p className="ca mu">{name(klopfer)} {klopfer === g.seat ? 'hast' : 'hat'} geklopft</p>
       </div>
       <div className="stapel" role="group" aria-label="Stapel">
         {g.stapelBy.map((by, i) => (
@@ -361,18 +379,25 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
-function LastAnnouncements({ g, table, skipCall }: { g: PlayerView; table: TableView; skipCall?: boolean }) {
+function LastAnnouncements({ g, table, skipCall, inline }: { g: PlayerView; table: TableView; skipCall?: boolean; inline?: boolean }) {
   const recent = g.log
     .filter((l) => l.action.type !== 'karte' && l.action.type !== 'weiter' && l.action.type !== 'abheben' && l.action.type !== 'stapel')
     .filter((l) => !skipCall || (l.action.type !== 'rufen' && l.action.type !== 'solo'))
     .slice(-4);
   if (!recent.length) return null;
+  if (inline) {
+    return (
+      <p className="ca mu">
+        {recent.map((l) => `${l.seat === g.seat ? 'Du' : seatName(table.seats[l.seat])}: ${logText(l.action, l.level, l.called)}`).join(', ')}
+      </p>
+    );
+  }
   return (
-    <div className="ca mu" style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div className="ca mu" style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
       {recent.map((l, i) => (
         <span key={i}>
           {l.seat === g.seat ? 'Du' : seatName(table.seats[l.seat])}: {logText(l.action, l.level, l.called)}
