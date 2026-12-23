@@ -259,7 +259,8 @@ function seatTags(g: PlayerView, seat: Seat): { text: string; cls: string }[] {
   if (g.phase === 'ansage' || g.phase === 'spiel' || g.phase === 'ende') {
     const c = g.called ? cardName(g.called) : '';
     if (seat === g.declarer) tags.push({ text: g.contract === 'normal' ? `ruft ${c}` : contractName(g.contract), cls: 'info' });
-    if (g.partner === seat) tags.push({ text: `hat den ${c}`, cls: 'info' });
+    // Beim eigenen Platz unnötig: die eigenen Karten sieht man ja
+    if (g.partner === seat && seat !== g.seat) tags.push({ text: `hat den ${c}`, cls: 'info' });
   }
   for (const a of g.announcements) if (a.by === seat) tags.push({ text: premiumName(a.id), cls: 'res' });
   for (const l of g.log) {
