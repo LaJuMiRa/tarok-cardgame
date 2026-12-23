@@ -4,6 +4,7 @@ import { Lobby } from './Lobby';
 import { NamePage, ProfilPage } from './Profil';
 import { getProfile, saveProfile, useProfile } from './profile';
 import { Tisch } from './Tisch';
+import { Datenschutz, Impressum, LegalLinks } from './Rechtliches';
 import { LookAvatar } from './ui';
 
 function codeFromUrl(): string | null {
@@ -35,6 +36,8 @@ export function App() {
   if (net.table?.started) return <Tisch table={net.table} emotes={net.emotes} error={net.error} />;
   if (net.table) return <Lobby table={net.table} error={net.error} />;
 
+  if (location.pathname === '/datenschutz') return <Datenschutz />;
+  if (location.pathname === '/impressum') return <Impressum />;
   if (page === 'profil') return <ProfilPage onBack={() => setPage('start')} onEdit={() => setPage('name')} />;
   if (page === 'name') return <NamePage onDone={() => setPage(profile.name ? 'profil' : 'start')} />;
 
@@ -78,7 +81,7 @@ export function App() {
           <span className="ca mu">Dein Name am Tisch</span>
           <input className="f" value={name} maxLength={20} autoComplete="nickname" onChange={(e) => setName(e.target.value)} placeholder="z. B. Laurenz" />
           <span className="ca mu" style={{ marginTop: 4 }}>
-            Dein Profil bleibt auf diesem Gerät. Name, Bild, Statistik und Freunde werden nur hier im Browser gespeichert. Beim Spielen sehen die anderen am Tisch deinen Namen und dein Bild. Löschst du die Browserdaten, ist das Profil weg.
+            Bleibt nur auf diesem Gerät. <a href="/datenschutz">Datenschutz</a>
           </span>
         </label>
       )}
@@ -104,6 +107,7 @@ export function App() {
       )}
       {net.error && <p className="err">{net.error}</p>}
       {!net.connected && busy && <p className="ca mu">Verbinde …</p>}
+      <LegalLinks />
     </main>
   );
 }

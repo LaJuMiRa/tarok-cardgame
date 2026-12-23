@@ -122,6 +122,7 @@ export function NamePage({ onDone }: { onDone: () => void }) {
             <button className="pick" onClick={() => setDraft({ ...draft, look: { bg: draft.look.bg, fg: draft.look.fg } })}>Foto entfernen</button>
           )}
         </div>
+        <p className="ca mu">Nimm nur ein Bild von dir oder eines, das du verwenden darfst.</p>
         <input ref={file} type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} />
       </div>
       <section className="card" style={{ padding: 16 }}>
