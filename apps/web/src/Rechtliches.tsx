@@ -3,11 +3,11 @@
  * Der Hosting-Absatz stimmt nur, solange die App bei Render läuft.
  */
 
-// PLATZHALTER: Wohnort und E-Mail fehlen noch. Nur hier eintragen, sie werden überall übernommen.
+// Kontaktangaben für Datenschutz und Impressum, von Laurenz am 23.12.2026 angegeben. Nur hier ändern.
 export const KONTAKT = {
   name: 'Laurenz Rauscher',
-  wohnort: '[Wohnort]',
-  email: '[E-Mail-Adresse]',
+  wohnort: '2522 Oberwaltersdorf, Österreich',
+  email: 'laurenz.rauscher@gmail.com',
 };
 
 function Back() {
