@@ -62,11 +62,19 @@ const FRIEND_ID_KEY = 'tarok.friendId';
 const SETTINGS_KEY = 'tarok.settings';
 const MATCHES_KEY = 'tarok.partien';
 
-export type Flaeche = 'weiss' | 'holz' | 'filz';
-export const FLAECHEN: [Flaeche, string][] = [['weiss', 'Weiß'], ['holz', 'Holz'], ['filz', 'Grüner Filz']];
+export type Flaeche = 'weiss' | 'leinen' | 'kork' | 'holz' | 'nuss' | 'muster' | 'filz' | 'blau' | 'wein';
+export const FLAECHEN: [Flaeche, string][] = [
+  ['weiss', 'Weiß'], ['leinen', 'Leinen'], ['kork', 'Kork'],
+  ['holz', 'Holz'], ['nuss', 'Nuss'], ['muster', 'Muster'],
+  ['filz', 'Grün'], ['blau', 'Blau'], ['wein', 'Weinrot'],
+];
+/** Auf diesen Flächen ist die Schrift weiß */
+export const DUNKEL: ReadonlySet<Flaeche> = new Set(['holz', 'nuss', 'muster', 'filz', 'blau', 'wein']);
 
 export interface Settings {
   flaeche: Flaeche;
+  /** Handkarten ganz zeigen statt unten abgeschnitten */
+  ganz: boolean;
 }
 
 /** Eine gespielte Partie, wie sie in der Liste "Partien" steht */
@@ -103,7 +111,8 @@ let profile: Profile = read<Profile>(PROFILE_KEY) ?? {
 };
 let stats: Stats = { ...emptyStats(), ...(read<Stats>(STATS_KEY) ?? {}) };
 let friends: Friend[] = read<Friend[]>(FRIENDS_KEY) ?? [];
-let settings: Settings = { flaeche: 'weiss', ...(read<Settings>(SETTINGS_KEY) ?? {}) };
+const DEFAULT_SETTINGS: Settings = { flaeche: 'weiss', ganz: false };
+let settings: Settings = { ...DEFAULT_SETTINGS, ...(read<Settings>(SETTINGS_KEY) ?? {}) };
 let matches: MatchRecord[] = read<MatchRecord[]>(MATCHES_KEY) ?? [];
 
 export function useSettings(): Settings {
@@ -143,7 +152,7 @@ export function deleteAllData(): void {
   profile = { name: '', look: { bg: COLORS[0]![0], fg: COLORS[0]![1] } };
   stats = emptyStats();
   friends = [];
-  settings = { flaeche: 'weiss' };
+  settings = DEFAULT_SETTINGS;
   matches = [];
   notify();
 }

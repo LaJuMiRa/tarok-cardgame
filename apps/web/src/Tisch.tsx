@@ -5,7 +5,7 @@ import { actionHint, actionLabel, calledName, contractName, KONTRA_NAMES, premiu
 import { useActions } from './actions';
 import { useAusteilen } from './austeilen';
 import type { Emote } from './net';
-import { addFriend, FLAECHEN, TUTORIAL_CODE, recordGame, saveSettings, useFriends, useSettings } from './profile';
+import { addFriend, DUNKEL, FLAECHEN, TUTORIAL_CODE, recordGame, saveSettings, useFriends, useSettings } from './profile';
 import { RegelnListe } from './Regeln';
 import { Avatar, CardImg, platz, POS, seatName } from './ui';
 
@@ -79,12 +79,15 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
   const playable = new Set(g.legal.flatMap((a) => (a.type === 'karte' ? [a.karte] : [])));
   const trickCards: PlayedCard[] = trickView.cards;
   // Erst wenn der letzte Stich eingesammelt ist
+  // Im Tutorial braucht die Erklärkarte den Platz über der Hand
+  const uebung = table.code === TUTORIAL_CODE;
+  const ganz = settings.ganz && !uebung;
   const abrechnung = g.phase === 'ende' && trickView.winner === null;
   const trickNo = Math.min(g.tricks.length + (g.currentTrick.length ? 1 : 0), 10) || 1;
   const tricksBy = (s: Seat) => g.tricks.filter((t) => t.winner === s).length;
 
   return (
-    <div className={`table tbl-${settings.flaeche}${g.hand.length === 0 && (g.phase !== 'ende' || abrechnung) ? ' nohand' : ''}`} ref={tischRef}>
+    <div className={`table tbl-${settings.flaeche}${DUNKEL.has(settings.flaeche) ? ' dunkel' : ''}${ganz ? ' ganz' : ''}${g.phase === 'spiel' || g.phase === 'ende' ? '' : ' vorher'}${g.hand.length === 0 && (g.phase !== 'ende' || abrechnung) ? ' nohand' : ''}`} ref={tischRef}>
       <div className="rotate">
         <p className="t2">Bitte quer halten</p>
         <p className="mu">Am Tisch spielt man im Querformat.</p>
@@ -125,16 +128,22 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
                 <button role="menuitem" className="mi" onClick={() => setMenu('flaeche')}>
                   <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3" /></svg>Tischfläche
                 </button>
+                {!uebung && (
+                  <button role="menuitemcheckbox" aria-checked={settings.ganz} className="mi" onClick={() => saveSettings({ ganz: !settings.ganz })}>
+                    <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="8" height="13" rx="1.5" /><rect x="13" y="7" width="8" height="13" rx="1.5" /><path d="M7 4h10" /></svg>
+                    <span style={{ flex: 1 }}>Karten ganz zeigen</span><span className="swi" aria-hidden="true" />
+                  </button>
+                )}
                 <div className="sep" />
                 <button role="menuitem" className="mi" style={{ color: 'var(--danger)' }} onClick={() => A.leave()}>
                   <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--danger)' }}><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" /></svg>Tisch verlassen
                 </button>
               </>
             ) : view === 'flaeche' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6 }}>
+              <div className="tgrid" role="radiogroup" aria-label="Tischfläche">
                 {FLAECHEN.map(([k, nm]) => (
-                  <button key={k} className="pick flpick" aria-pressed={settings.flaeche === k} onClick={() => { saveSettings({ flaeche: k }); setMenu(null); }}>
-                    <span className={`flsw tbl-${k}`} aria-hidden="true" />{nm}
+                  <button key={k} role="radio" aria-checked={settings.flaeche === k} onClick={() => { saveSettings({ flaeche: k }); setMenu(null); }}>
+                    <span className={`tsw tbl-${k}`} aria-hidden="true" />{nm}
                   </button>
                 ))}
               </div>
@@ -256,7 +265,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
       )}
       {(g.phase !== 'ende' || abrechnung) && coach}
       {error && (
-        <p className="err" style={{ position: 'absolute', left: 20, bottom: 'calc(var(--card-w) * 1.786 * .58 + 16px)', zIndex: 9 }}>{error}</p>
+        <p className="err" style={{ position: 'absolute', left: 20, bottom: 'calc(var(--hand-h) + 16px)', zIndex: 9 }}>{error}</p>
       )}
     </div>
   );
