@@ -62,9 +62,9 @@ const FRIEND_ID_KEY = 'tarok.friendId';
 const SETTINGS_KEY = 'tarok.settings';
 const MATCHES_KEY = 'tarok.partien';
 
-export type Flaeche = 'weiss' | 'leinen' | 'kork' | 'holz' | 'nuss' | 'muster' | 'filz' | 'blau' | 'wein';
+export type Flaeche = 'weiss' | 'marmor' | 'kork' | 'holz' | 'nuss' | 'muster' | 'filz' | 'blau' | 'wein';
 export const FLAECHEN: [Flaeche, string][] = [
-  ['weiss', 'Weiß'], ['leinen', 'Leinen'], ['kork', 'Kork'],
+  ['weiss', 'Weiß'], ['marmor', 'Marmor'], ['kork', 'Kork'],
   ['holz', 'Holz'], ['nuss', 'Nuss'], ['muster', 'Muster'],
   ['filz', 'Grün'], ['blau', 'Blau'], ['wein', 'Weinrot'],
 ];
@@ -113,6 +113,10 @@ let stats: Stats = { ...emptyStats(), ...(read<Stats>(STATS_KEY) ?? {}) };
 let friends: Friend[] = read<Friend[]>(FRIENDS_KEY) ?? [];
 const DEFAULT_SETTINGS: Settings = { flaeche: 'weiss', ganz: false };
 let settings: Settings = { ...DEFAULT_SETTINGS, ...(read<Settings>(SETTINGS_KEY) ?? {}) };
+// Leinen wurde durch Marmor ersetzt; unbekannte Flächen fallen auf Weiß zurück
+if (!FLAECHEN.some(([k]) => k === settings.flaeche)) {
+  settings = { ...settings, flaeche: (settings.flaeche as string) === 'leinen' ? 'marmor' : DEFAULT_SETTINGS.flaeche };
+}
 let matches: MatchRecord[] = read<MatchRecord[]>(MATCHES_KEY) ?? [];
 
 export function useSettings(): Settings {
