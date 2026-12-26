@@ -34,3 +34,11 @@ export function LookAvatar({ look, name, className = '' }: { look: Look; name: s
     </span>
   );
 }
+
+/** Plätze am Tisch, von einem selbst aus gesehen */
+export const POS = ['me', 'right', 'top', 'left'] as const;
+
+/** Wo ein Sitz am Tisch liegt (Index in POS). Gespielt wird im Uhrzeigersinn: Der Nächste sitzt links. */
+export function platz(seat: Seat, me: Seat): number {
+  return (me - seat + 4) % 4;
+}

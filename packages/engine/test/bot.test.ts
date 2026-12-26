@@ -61,6 +61,15 @@ describe('Bots spielen mit dem Partner', () => {
     expect(chooseBotAction(v, 'stark')).toEqual({ type: 'karte', karte: 'sk' });
   });
 
+  it('schmiert im Farbler auch den Sküs, dort ist er nur fünf Punkte wert', () => {
+    const v = view({
+      seat: 3, declarer: 2, partner: null, myParty: 'gegner',
+      hand: ['sk', 't9', 't4'],
+      trick: [{ seat: 0, card: 'herz-B' }, { seat: 1, card: 'herz-K' }, { seat: 2, card: 'herz-R' }],
+    });
+    expect(chooseBotAction({ ...v, contract: 'farbler' }, 'mittel')).toEqual({ type: 'karte', karte: 'sk' });
+  });
+
   it('hebt den Pagat für den letzten Stich auf', () => {
     const v = view({
       seat: 2, declarer: 1, partner: null, myParty: 'gegner',

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { PlayerView } from '@tarok/engine';
+import type { PlayerView, Seat } from '@tarok/engine';
+import { platz, POS } from './ui';
 
 /**
  * Das Austeilen: Der Stoß wird abgehoben, dann gehen reihum zweimal fünf Karten an jeden, wie am echten Tisch.
@@ -14,7 +15,6 @@ const FLUG = 420;
 const TAKT = 105; // von einem Paket zum nächsten
 const ABHEBEN = 620;
 const AUFDECKEN = 340;
-const POS = ['me', 'right', 'top', 'left'];
 
 interface Punkt { x: number; y: number }
 interface Geben { von: Punkt; breite: number; voll: boolean; abgehoben: boolean }
@@ -126,8 +126,7 @@ export function useAusteilen(g: PlayerView | null, tisch: RefObject<HTMLDivEleme
           lauf(el, [{ opacity: 0, transform: `${imStoss(n)} scale(.95)` }, { opacity: 1, transform: imStoss(n) }], { duration: 180, easing: EASE });
         }
 
-        const platz = (g.vorhand + n) % 4;
-        const r = (platz - g.seat + 4) % 4;
+        const r = platz(((g.vorhand + n) % 4) as Seat, g.seat);
         const delay = start + n * TAKT;
         if (r === 0) {
           // Die eigenen Karten fliegen einzeln weiter, das Paket im Stoß verschwindet

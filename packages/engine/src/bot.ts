@@ -294,7 +294,7 @@ function follow(k: Knowledge, cards: CardId[]): CardId {
 
   if (k.friends.has(winnerSeat)) {
     // Partner gewinnt sicher: Punkte dazulegen (schmieren)
-    if (last || isSecure(k, trick, after)) return schmieren(cards);
+    if (last || isSecure(k, trick, after)) return schmieren(k, cards);
     return lowest(cards);
   }
 
@@ -308,9 +308,9 @@ function follow(k: Knowledge, cards: CardId[]): CardId {
   return lowest(cards.filter((c) => c !== MOND || !hasSk).length ? cards.filter((c) => c !== MOND || !hasSk) : cards);
 }
 
-/** Dem Partner Punkte zuspielen: die wertvollste Karte, aber keine Trullstücke. */
-function schmieren(cards: CardId[]): CardId {
-  const candidates = cards.filter((c) => c !== SKUES && c !== MOND && c !== PAGAT);
+/** Dem Partner Punkte zuspielen: die wertvollste Karte, aber keine Trullstücke. Im Farbler stechen sie nicht und zählen nur Punkte. */
+function schmieren(k: Knowledge, cards: CardId[]): CardId {
+  const candidates = k.contract === 'farbler' ? cards : cards.filter((c) => c !== SKUES && c !== MOND && c !== PAGAT);
   const pool = candidates.length ? candidates : cards;
   return [...pool].sort((a, b) => card(b).points - card(a).points || value(a) - value(b))[0]!;
 }

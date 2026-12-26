@@ -108,7 +108,7 @@ export function calledTarockFor(hand: readonly CardId[]): CardId | null {
 }
 
 /**
- * Gibt 2 × 5 Karten, beginnend mit der Vorhand, gegen den Uhrzeigersinn.
+ * Gibt 2 × 5 Karten, beginnend mit der Vorhand, im Uhrzeigersinn.
  * Sitzreihenfolge 0→1→2→3 ist die Spielrichtung.
  */
 export function deal(dealer: Seat, seed: number): CardId[][] {
@@ -277,7 +277,7 @@ export function legalActions(g: GameState, seat: Seat): Action[] {
   }
 
   if (g.phase === 'spiel') {
-    return legalCards(hand, g.currentTrick, g.contract).map((karte) => ({ type: 'karte', karte }));
+    return legalCards(hand, g.currentTrick, g.contract, g.rules.farblerTarockzwang).map((karte) => ({ type: 'karte', karte }));
   }
   return [];
 }

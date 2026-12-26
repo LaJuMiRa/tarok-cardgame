@@ -3,7 +3,7 @@ import { useState } from 'react';
 /** Die Regeln, wie die Engine sie spielt (Zwanzigerrufen mit euren Hausregeln). */
 const SECTIONS: [string, string[]][] = [
   ['Ablauf', [
-    'Vier Spieler, 40 Karten, jeder bekommt 10. Der Spieler vor dem Geber hebt ab oder klopft. Nach dem Klopfen sucht sich jeder einen der vier Stapel aus.',
+    'Vier Spieler, 40 Karten, jeder bekommt 10. Gespielt wird im Uhrzeigersinn. Der Spieler vor dem Geber hebt ab oder klopft. Nach dem Klopfen sucht sich jeder einen der vier Stapel aus.',
     'Die Vorhand, also der Spieler nach dem Geber, sagt zuerst an und spielt zum ersten Stich aus.',
   ]],
   ['Rufen', [
@@ -12,6 +12,7 @@ const SECTIONS: [string, string[]][] = [
   ]],
   ['Solospiele', [
     'Farbler: allein gegen drei, Tarock ist kein Trumpf. Man braucht mindestens fünf Farbkarten und darf erst Tarock spielen, wenn man keine Farbe mehr hat.',
+    'Hausregel Tarockzwang beim Farbler: Wer die ausgespielte Farbe nicht hat, muss Tarock geben. Den Stich macht trotzdem die höchste Karte der Farbe.',
     'Schwarzer: allein gegen drei, Tarock ist Trumpf.',
     'Jeder darf das Normalspiel mit einem Solo überbieten. Die Vorhand spielt trotzdem zum ersten Stich aus.',
   ]],

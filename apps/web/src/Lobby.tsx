@@ -8,6 +8,7 @@ const RULE_TOGGLES: { key: keyof RuleOptions; label: string }[] = [
   { key: 'klopfen', label: 'Klopfen statt Abheben erlaubt' },
   { key: 'doppelrunde', label: 'Doppelrunde nach Mondfang' },
   { key: 'soloUeberbietenAlle', label: 'Jeder darf mit einem Solo überbieten' },
+  { key: 'farblerTarockzwang', label: 'Tarockzwang beim Farbler, die Farbe sticht' },
   { key: 'absolutVerfehltVerliertSpiel', label: 'Verfehltes Absolut verliert auch das Spiel' },
   { key: 'valatHebtPraemienAuf', label: 'Valat hebt andere Prämien auf' },
 ];

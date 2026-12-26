@@ -212,3 +212,39 @@ describe('Simulation', () => {
     expect(viewFor(g, g.partner!).partner).toBe(g.partner);
   });
 });
+
+describe('Hausregel Tarockzwang beim Farbler', () => {
+  /** Sitz 1 spielt den Farbler und spielt Karo aus, Sitz 2 hat kein Karo, aber Tarock und andere Farben. */
+  function farbler(farblerTarockzwang: boolean): GameState {
+    const zwei = ['t20', 't5', 'herz-K', 'herz-D', 'herz-R', 'herz-B', 'pik-K', 'pik-D', 'pik-R', 'pik-B'];
+    const eins = ['karo-K', 'karo-D', 'karo-R', 'karo-B', 'kreuz-K', 'kreuz-D', 'kreuz-R', 'kreuz-B', 't4', 't6'];
+    const rest = DECK.map((c) => c.id).filter((c) => !zwei.includes(c) && !eins.includes(c));
+    let g = newGame({ dealer: 0, seed: 1, rules: { ...DEFAULT_RULES, farblerTarockzwang }, hands: [rest.slice(0, 10), eins, zwei, rest.slice(10)] });
+    g = applyAction(g, 1, { type: 'solo', spiel: 'farbler' });
+    while (g.phase === 'ansage') g = applyAction(g, g.turn, { type: 'weiter' });
+    return applyAction(g, 1, { type: 'karte', karte: 'karo-K' });
+  }
+
+  it('ist normalerweise aus: ohne die Farbe wird eine andere Farbe abgeworfen', () => {
+    expect(DEFAULT_RULES.farblerTarockzwang).toBe(false);
+    expect(legalActions(farbler(false), 2)).not.toContainEqual({ type: 'karte', karte: 't20' });
+  });
+
+  it('eingeschaltet: Tarock ist Pflicht, der Stich geht an die Farbe', () => {
+    let g = farbler(true);
+    expect(legalActions(g, 2).map((a) => a.type === 'karte' && a.karte).sort()).toEqual(['t20', 't5']);
+    g = applyAction(g, 2, { type: 'karte', karte: 't20' });
+    g = applyAction(g, 3, legalActions(g, 3)[0]!);
+    g = applyAction(g, 0, legalActions(g, 0)[0]!);
+    expect(g.tricks[0]!.winner).toBe(1);
+  });
+
+  it('Bots spielen damit ganze Partien fertig', () => {
+    let m = newMatch(5, { ...DEFAULT_RULES, farblerTarockzwang: true });
+    for (let i = 0; i < 30; i++) {
+      m.game = playOut(m.game, 'stark', i);
+      m = nextGame(m);
+    }
+    expect(m.scores.reduce((a, b) => a + b, 0)).toBe(0);
+  });
+});

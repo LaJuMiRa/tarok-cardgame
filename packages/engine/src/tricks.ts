@@ -19,8 +19,14 @@ export function tarockIsTrump(contract: Contract): boolean {
  * Farbler (Hausregel): ausgespielte Gruppe bedienen; wer nicht bedienen kann,
  * muss eine Farbkarte abwerfen, solange er eine hat. Tarock auch zum Ausspielen
  * erst, wenn keine Farbkarte mehr auf der Hand ist.
+ * Mit Tarockzwang im Farbler: wer nicht bedienen kann, muss wie sonst Tarock geben. Er sticht dort aber nicht.
  */
-export function legalCards(hand: readonly CardId[], trick: readonly PlayedCard[], contract: Contract): CardId[] {
+export function legalCards(
+  hand: readonly CardId[],
+  trick: readonly PlayedCard[],
+  contract: Contract,
+  farblerTarockzwang = false,
+): CardId[] {
   const suitCards = hand.filter((c) => suitOf(c) !== 'tarock');
   const tarocks = hand.filter((c) => suitOf(c) === 'tarock');
 
@@ -33,7 +39,7 @@ export function legalCards(hand: readonly CardId[], trick: readonly PlayedCard[]
   const follow = hand.filter((c) => suitOf(c) === led);
   if (follow.length > 0) return follow;
 
-  if (contract === 'farbler') {
+  if (contract === 'farbler' && !farblerTarockzwang) {
     return suitCards.length > 0 ? suitCards : [...hand];
   }
   if (led !== 'tarock' && tarocks.length > 0) return tarocks;

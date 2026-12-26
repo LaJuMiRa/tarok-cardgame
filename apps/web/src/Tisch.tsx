@@ -7,13 +7,7 @@ import { useAusteilen } from './austeilen';
 import type { Emote } from './net';
 import { addFriend, FLAECHEN, TUTORIAL_CODE, recordGame, saveSettings, useFriends, useSettings } from './profile';
 import { RegelnListe } from './Regeln';
-import { Avatar, CardImg, seatName } from './ui';
-
-const POS = ['me', 'right', 'top', 'left'] as const;
-
-function rel(seat: Seat, me: Seat): number {
-  return (seat - me + 4) % 4;
-}
+import { Avatar, CardImg, platz, POS, seatName } from './ui';
 
 export function Tisch({ table, emotes, error, coach }: { table: TableView; emotes: Emote[]; error: string | null; coach?: ReactNode }) {
   const A = useActions();
@@ -84,11 +78,13 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
   const myTurn = g.turn === me && g.legal.length > 0;
   const playable = new Set(g.legal.flatMap((a) => (a.type === 'karte' ? [a.karte] : [])));
   const trickCards: PlayedCard[] = trickView.cards;
+  // Erst wenn der letzte Stich eingesammelt ist
+  const abrechnung = g.phase === 'ende' && trickView.winner === null;
   const trickNo = Math.min(g.tricks.length + (g.currentTrick.length ? 1 : 0), 10) || 1;
   const tricksBy = (s: Seat) => g.tricks.filter((t) => t.winner === s).length;
 
   return (
-    <div className={`table tbl-${settings.flaeche}${g.hand.length === 0 ? ' nohand' : ''}`} ref={tischRef}>
+    <div className={`table tbl-${settings.flaeche}${g.hand.length === 0 && (g.phase !== 'ende' || abrechnung) ? ' nohand' : ''}`} ref={tischRef}>
       <div className="rotate">
         <p className="t2">Bitte quer halten</p>
         <p className="mu">Am Tisch spielt man im Querformat.</p>
@@ -153,8 +149,9 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         </div>
       </div>
 
-      {[1, 2, 3, 0].map((r) => {
-        const seat = ((me + r) % 4) as Seat;
+      {[1, 2, 3, 0].map((n) => {
+        const seat = ((me + n) % 4) as Seat;
+        const r = platz(seat, me);
         const info = table.seats[seat];
         const emote = emotes.filter((e) => e.seat === seat && Date.now() - e.at < 4000).pop();
         const say = emote ? null : saying(g, seat);
@@ -184,11 +181,11 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
       })}
 
       <div
-        className={`trick${trickView.collecting ? ' collect' : ''} to${trickView.winner === null ? '' : rel(trickView.winner, me)}`}
+        className={`trick${trickView.collecting ? ' collect' : ''} to${trickView.winner === null ? '' : platz(trickView.winner, me)}`}
         aria-label="Stich"
       >
         {trickCards.map((p) => (
-          <div key={p.card} className={`tc pos${rel(p.seat, me)} from${rel(p.seat, me)}`} style={{ ['--rot' as string]: `${tilt(p.card)}deg` }}>
+          <div key={p.card} className={`tc pos${platz(p.seat, me)} from${platz(p.seat, me)}`} style={{ ['--rot' as string]: `${tilt(p.card)}deg` }}>
             <CardImg id={p.card} className={`fly${trickView.winner === p.seat && !trickView.collecting ? ' win' : ''}`} />
           </div>
         ))}
@@ -236,7 +233,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
         })}
       </div>
 
-      {g.phase === 'ende' && g.result && <EndSheet g={g} table={table} />}
+      {abrechnung && g.result && <EndSheet g={g} table={table} />}
       {g.phase === 'neugeben' && !dealing && (
         <div className="overlay">
           <div className="sheet pop">
@@ -257,7 +254,7 @@ export function Tisch({ table, emotes, error, coach }: { table: TableView; emote
           </div>
         </div>
       )}
-      {coach}
+      {(g.phase !== 'ende' || abrechnung) && coach}
       {error && (
         <p className="err" style={{ position: 'absolute', left: 20, bottom: 'calc(var(--card-w) * 1.786 * .58 + 16px)', zIndex: 9 }}>{error}</p>
       )}
@@ -385,7 +382,7 @@ function DealPanel({ g, table, myTurn }: { g: PlayerView; table: TableView; myTu
         {g.stapelBy.map((by, i) => (
           <button
             key={i}
-            className={`stp${by !== null ? ` taken zu${rel(by, g.seat)}` : ''}${picking && by === null ? ' ok' : ''}`}
+            className={`stp${by !== null ? ` taken zu${platz(by, g.seat)}` : ''}${picking && by === null ? ' ok' : ''}`}
             style={{ ['--i' as string]: i }}
             disabled={!picking || by !== null}
             aria-label={by === null ? `Stapel ${i + 1}` : `Stapel ${i + 1}, ${name(by)}`}
@@ -625,6 +622,8 @@ function tilt(id: CardId): number {
 
 const TRICK_SHOW_MS = 1100;
 const TRICK_COLLECT_MS = 450;
+/** Der letzte Stich bleibt länger liegen, bevor die Abrechnung kommt. */
+const LAST_TRICK_SHOW_MS = 2200;
 
 /**
  * Was in der Tischmitte liegt: der laufende Stich, oder der eben fertige Stich,
@@ -634,15 +633,17 @@ function useTrickDisplay(g: PlayerView | null): { cards: PlayedCard[]; winner: S
   const [done, setDone] = useState<{ cards: PlayedCard[]; winner: Seat; collecting: boolean } | null>(null);
   const count = useRef<number | null>(null);
   const n = g?.tricks.length ?? 0;
-  useEffect(() => {
+  // Vor dem ersten Bild, damit weder eine leere Mitte noch die Abrechnung kurz aufblitzt
+  useLayoutEffect(() => {
     if (!g) return;
     const prev = count.current;
     count.current = n;
     if (prev !== null && n === prev + 1) {
       const t = g.tricks[n - 1]!;
       setDone({ cards: t.cards, winner: t.winner, collecting: false });
-      const a = setTimeout(() => setDone((d) => (d ? { ...d, collecting: true } : d)), TRICK_SHOW_MS);
-      const b = setTimeout(() => setDone(null), TRICK_SHOW_MS + TRICK_COLLECT_MS);
+      const show = g.phase === 'ende' ? LAST_TRICK_SHOW_MS : TRICK_SHOW_MS;
+      const a = setTimeout(() => setDone((d) => (d ? { ...d, collecting: true } : d)), show);
+      const b = setTimeout(() => setDone(null), show + TRICK_COLLECT_MS);
       return () => {
         clearTimeout(a);
         clearTimeout(b);

@@ -24,6 +24,8 @@ export interface RuleOptions {
   trullstueckZaehltNicht: boolean;
   /** Der Spieler vor dem Geber darf statt abzuheben klopfen: dann sucht sich jeder einen Stapel aus. */
   klopfen: boolean;
+  /** Farbler: Wer die Farbe nicht hat, muss Tarock geben. Den Stich macht trotzdem die Farbe. */
+  farblerTarockzwang: boolean;
 }
 
 export const DEFAULT_RULES: RuleOptions = {
@@ -37,6 +39,7 @@ export const DEFAULT_RULES: RuleOptions = {
   absolutVerfehltVerliertSpiel: false,
   trullstueckZaehltNicht: true,
   klopfen: true,
+  farblerTarockzwang: false,
 };
 
 export function withRules(partial?: Partial<RuleOptions>): RuleOptions {

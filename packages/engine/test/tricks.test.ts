@@ -19,6 +19,15 @@ describe('Stichregeln', () => {
     expect(legalCards(['t20', 't5'], t('karo-K'), 'farbler')).toEqual(['t20', 't5']);
   });
 
+  it('Farbler mit Tarockzwang: ohne die Farbe muss Tarock fallen, die Farbe gewinnt trotzdem', () => {
+    const hand = ['t20', 'pik-B', 'herz-1'];
+    expect(legalCards(hand, t('karo-B'), 'farbler', true)).toEqual(['t20']);
+    expect(legalCards(hand, t('herz-B'), 'farbler', true)).toEqual(['herz-1']);
+    expect(legalCards(['pik-B', 'herz-1'], t('karo-B'), 'farbler', true)).toEqual(['pik-B', 'herz-1']);
+    expect(legalCards(hand, [], 'farbler', true)).toEqual(['pik-B', 'herz-1']);
+    expect(trickWinner(t('karo-B', 't20', 'sk', 'karo-1'), 'farbler')).toBe(0);
+  });
+
   it('höchster Tarock gewinnt, sonst höchste Karte der Farbe', () => {
     expect(trickWinner(t('herz-B', 'herz-K', 't4', 'herz-D'), 'normal')).toBe(2);
     expect(trickWinner(t('herz-B', 'herz-K', 'pik-K', 'herz-D'), 'normal')).toBe(1);
